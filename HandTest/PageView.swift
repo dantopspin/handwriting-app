@@ -27,11 +27,7 @@ struct PageView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu("Letters", systemImage: "ellipsis") {
-                    Button("Change my letters", systemImage: "pencil") { model.edit(version: 0) }
-                    Button(model.hasSecondVersions ? "Change second versions" : "Add second versions",
-                           systemImage: "plus.square.on.square") { model.edit(version: 1) }
-                }
+                Button("My words", systemImage: "pencil") { model.isShowingPage = false }
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -74,7 +70,7 @@ struct PageView: View {
                 } else if words.isEmpty {
                     Label("Every word reads back correctly.", systemImage: "checkmark.circle")
                 } else {
-                    Label("Hard to read: \(words.formatted(.list(type: .and))). Writing those letters again may help.",
+                    Label("Hard to read: \(words.formatted(.list(type: .and))). Writing your words again more clearly may help.",
                           systemImage: "exclamationmark.circle")
                 }
             }

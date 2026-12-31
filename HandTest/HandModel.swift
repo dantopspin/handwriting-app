@@ -2,79 +2,78 @@ import Foundation
 import HandwritingEngine
 import Observation
 
-/// The letters written so far, which one comes next, and saving them on this iPhone.
+/// The words written so far, which one comes next, and saving them on this iPhone.
 @Observable
 final class HandModel {
     static let letter = "Dear Grandma,\n\nThank you for the lovely sweater.\nI wear it every weekend!\n\nWith love,\nSam"
+    /// Together these hold every character of the letter, and the common ones more than once.
+    static let phrases = ["Dear", "Grandma", "Thanks!", "I love it", "With you.", "flowers", "weekend", "Sam,"]
 
-    let characters = Hand.characters(neededFor: HandModel.letter)
-    private(set) var hand = Hand()
-    /// 0 while writing each letter the first time, 1 for the second time.
-    private(set) var version = 0
-    var current: Character
+    /// Pen strokes for each phrase, in the units of its `WritingRow`.
+    private(set) var written: [String: [[InkPoint]]] = [:]
+    var current = HandModel.phrases[0]
     var isShowingPage = false
     var saveFailed = false
 
+    /// Letters from the first version of this app, used until the words replace them.
+    private let singleLetters: Hand
     private let file: URL
 
-    init(file: URL = .applicationSupportDirectory.appending(path: "hand.json")) {
-        self.file = file
-        current = characters[0]
-        if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(Hand.self, from: data) {
-            hand = saved
-        }
+    init(folder: URL = .applicationSupportDirectory) {
+        file = folder.appending(path: "words.json")
+        singleLetters = Self.load(Hand.self, from: folder.appending(path: "hand.json")) ?? Hand()
+        written = Self.load([String: [[InkPoint]]].self, from: file) ?? [:]
         if isDone { isShowingPage = true } else { moveOn() }
     }
 
-    var doneCount: Int { characters.count(where: isWritten) }
-    var isDone: Bool { doneCount == characters.count }
-    var hasSecondVersions: Bool { characters.allSatisfy { hand.versions(of: $0).count > 1 } }
-
-    func isWritten(_ character: Character) -> Bool { hand.versions(of: character).count > version }
-
-    func glyph(for character: Character) -> Glyph? {
-        isWritten(character) ? hand.versions(of: character)[version] : nil
+    var doneCount: Int { Self.phrases.count(where: isWritten) }
+    var isDone: Bool { doneCount == Self.phrases.count }
+    /// Whether there is a letter for everything on the page, from words or from single letters.
+    var canWritePage: Bool {
+        let hand = hand
+        return Hand.characters(neededFor: Self.letter).allSatisfy { !hand.versions(of: $0).isEmpty }
     }
 
-    /// Keeps the letter and moves to the next one that is still missing, or to the page.
-    func keep(_ glyph: Glyph) {
-        hand.set(glyph, for: current, version: version)
+    func isWritten(_ phrase: String) -> Bool { written[phrase] != nil }
+
+    var hand: Hand {
+        var versions: [Character: [Glyph]] = [:]
+        for phrase in Self.phrases {
+            guard let strokes = written[phrase] else { continue }
+            let row = WritingRow(phrase)
+            for (box, glyph) in zip(row.boxes, row.glyphs(from: strokes)) where !glyph.isEmpty {
+                versions[box.character, default: []].append(glyph)
+            }
+        }
+        var hand = singleLetters
+        for (character, glyphs) in versions { hand.replace(character, with: glyphs) }
+        return hand
+    }
+
+    /// Keeps the words and moves to the next ones that are still missing, or to the page.
+    func keep(_ strokes: [[InkPoint]]) {
+        written[current] = strokes
         save()
         if isDone { isShowingPage = true } else { moveOn() }
     }
 
-    func edit(version: Int) {
-        self.version = version
-        current = characters[0]
-        moveOn()
-        isShowingPage = false
+    private func moveOn() {
+        let start = Self.phrases.firstIndex(of: current) ?? 0
+        let order = Self.phrases[start...] + Self.phrases[..<start]
+        if let next = order.first(where: { !isWritten($0) }) { current = next }
     }
 
-    private func moveOn() {
-        let start = characters.firstIndex(of: current) ?? 0
-        let order = characters[start...] + characters[..<start]
-        if let next = order.first(where: { !isWritten($0) }) { current = next }
+    private static func load<Value: Decodable>(_ type: Value.Type, from file: URL) -> Value? {
+        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(type, from: $0) }
     }
 
     private func save() {
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(hand).write(to: file, options: .atomic)
+            try JSONEncoder().encode(written).write(to: file, options: .atomic)
             saveFailed = false
         } catch {
             saveFailed = true
-        }
-    }
-}
-
-extension Character {
-    /// How to ask for this character: "a small g", "a capital D", "a comma".
-    var spokenName: String {
-        switch self {
-        case ",": "a comma"
-        case ".": "a full stop"
-        case "!": "an exclamation mark"
-        default: isUppercase ? "a capital \(self)" : "a small \(self)"
         }
     }
 }

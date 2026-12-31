@@ -16,11 +16,13 @@ public enum Ink {
         }
         let usual = speeds.isEmpty ? 1 : max(speeds.sorted()[speeds.count / 2], 0.0001)
 
-        var radius = width / 2
+        // A dot is pressed onto the paper, so it is a little rounder than a line.
+        let isDot = points.allSatisfy { hypot($0.x - first.x, $0.y - first.y) < width }
+        var radius = width / 2 * (isDot ? 1.35 : 1)
         var previous: (CGPoint, Double)?
         for (index, point) in line.enumerated() where point.t - first.t <= time {
             let speed = speeds.isEmpty ? usual : speeds[min(index, speeds.count - 1)]
-            let target = width / 2 * min(1.18, max(0.8, 1.12 - 0.12 * speed / usual))
+            let target = isDot ? radius : width / 2 * min(1.18, max(0.8, 1.12 - 0.12 * speed / usual))
             radius += (target - radius) * 0.18
             let center = CGPoint(x: point.x, y: point.y)
             path.addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius))

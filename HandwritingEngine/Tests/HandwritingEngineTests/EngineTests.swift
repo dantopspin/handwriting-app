@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import ImageIO
 import Testing
 @testable import HandwritingEngine
 
@@ -129,4 +130,59 @@ func realHandsReadCorrectly() async throws {
     let ends = page.strokes.map { $0.points[0].y }
     let rows = zip(ends, ends.dropFirst()).count { $1 - $0 > page.xHeight * 2 }
     #expect(rows == 1)
+}
+
+private func height(_ glyph: Glyph) -> Double {
+    let ys = glyph.strokes.joined().map(\.y)
+    return ys.max()! - ys.min()!
+}
+
+@Test func wrongSizesAreCorrected() {
+    let same = box(1, top: -1.6)
+    #expect(height(same.sized(for: "e")) < 1.13)
+    #expect(height(same.sized(for: "d")) >= 1.64)
+    #expect(height(same.sized(for: ",")) <= 0.51)
+    let y = same.sized(for: "y").strokes.joined().map(\.y)
+    #expect(y.max()! >= 0.5)
+}
+
+@Test func goodSizesAndUnknownMarksAreLeftAlone() {
+    #expect(box(1, top: -1).sized(for: "e") == box(1, top: -1))
+    #expect(box(1, top: -1.9).sized(for: "D") == box(1, top: -1.9))
+    #expect(box(1, top: -3).sized(for: "é") == box(1, top: -3).sized(for: "e") || LetterSize("é") == nil)
+    let dot = Glyph(strokes: [[InkPoint(x: 0, y: -0.5, t: 0)]])
+    #expect(dot.sized(for: ".").strokes[0][0].y == -0.06)
+}
+
+@Test func strokesGoToTheirOwnBoxes() {
+    let row = WritingRow("it me")
+    #expect(row.boxes.map(\.character) == ["i", "t", "m", "e"])
+    func line(_ x: Double, _ x2: Double, _ y: Double) -> [InkPoint] { [InkPoint(x: x, y: y, t: 0), InkPoint(x: x2, y: y, t: 1)] }
+    // The cross of the t reaches into both neighbours.
+    let strokes = [line(0.4, 0.4, -1), line(0.7, 2.0, -1), line(2.6, 3.4, 0), line(4.2, 4.8, 0), line(0.4, 0.45, -1.4)]
+    #expect(row.glyphs(from: strokes).map(\.strokes.count) == [2, 1, 1, 1])
+    #expect(row.isComplete(strokes))
+    #expect(!row.isComplete(Array(strokes.dropLast(2))))
+    #expect(WritingRow("").glyphs(from: strokes).isEmpty)
+}
+
+@Test func straightLettersAreSpacedEvenly() {
+    let page = Composer(style: PageStyle(neatness: 1.2)).compose("nnnn", in: hand(for: "n"), seed: 2)
+    let spans = page.strokes.map { ($0.points.map(\.x).min()!, $0.points.map(\.x).max()!) }
+    let gaps = zip(spans, spans.dropFirst()).map { ($1.0 - $0.1) / page.xHeight }
+    #expect(gaps.max()! - gaps.min()! < 0.02)
+}
+
+/// Set HAND_FILE and PAGE_PNG to draw one saved hand's page.
+@Test(.enabled(if: ProcessInfo.processInfo.environment["PAGE_PNG"] != nil))
+func drawPage() async throws {
+    let environment = ProcessInfo.processInfo.environment
+    let hand = try JSONDecoder().decode(Hand.self, from: Data(contentsOf: URL(fileURLWithPath: environment["HAND_FILE"]!)))
+    let letter = "Dear Grandma,\n\nThank you for the lovely sweater.\nI wear it every weekend!\n\nWith love,\nSam"
+    let result = await CheckedWriter().write(letter, in: hand, seed: 1)
+    print("PAGE hard to read:", result.misread.map { result.page.words[$0] })
+    let url = URL(fileURLWithPath: environment["PAGE_PNG"]!) as CFURL
+    let file = try #require(CGImageDestinationCreateWithURL(url, "public.png" as CFString, 1, nil))
+    CGImageDestinationAddImage(file, try #require(result.page.image(scale: 1.5)), nil)
+    #expect(CGImageDestinationFinalize(file))
 }

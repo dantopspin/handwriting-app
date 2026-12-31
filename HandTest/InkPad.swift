@@ -1,76 +1,88 @@
 import HandwritingEngine
 import SwiftUI
 
-/// The guide lines of the pad, as parts of its height. One unit of a letter is the space
-/// between them.
-nonisolated enum PadGuide {
-    static let xHeightLine = 0.36
-    static let baseline = 0.66
+/// Where a row of boxes sits on the pad. One unit is the height of a small "x".
+nonisolated struct RowPlacement {
+    let row: WritingRow
+    let unit: Double
+    let origin: CGPoint
 
-    static func glyph(from strokes: [[InkPoint]], height: Double) -> Glyph {
-        let unit = (baseline - xHeightLine) * height
-        return Glyph(strokes: strokes.map { stroke in
-            stroke.map { InkPoint(x: $0.x / unit, y: ($0.y - baseline * height) / unit, t: $0.t) }
-        })
+    /// Room above and below the writing line, in units.
+    static let above = 2.2
+    static let below = 1.1
+
+    init(_ row: WritingRow, in size: CGSize) {
+        self.row = row
+        unit = max(1, min(58, (size.width - 20) / max(row.width, 1), size.height / (Self.above + Self.below + 0.6)))
+        let height = (Self.above + Self.below) * unit
+        origin = CGPoint(x: (size.width - row.width * unit) / 2, y: (size.height - height) / 2 + Self.above * unit)
+    }
+
+    func rect(of box: WritingRow.Box) -> CGRect {
+        CGRect(x: origin.x + box.x * unit + 1.5, y: origin.y - Self.above * unit,
+               width: box.width * unit - 3, height: (Self.above + Self.below) * unit)
+    }
+
+    func toPad(_ point: InkPoint) -> InkPoint {
+        InkPoint(x: origin.x + point.x * unit, y: origin.y + point.y * unit, t: point.t)
+    }
+
+    func fromPad(_ place: CGPoint, time: Double) -> InkPoint {
+        InkPoint(x: (place.x - origin.x) / unit, y: (place.y - origin.y) / unit, t: time)
     }
 }
 
 /// Paper you write on with a finger or Apple Pencil.
 struct InkPad: UIViewRepresentable {
+    let row: WritingRow
     @Binding var strokes: [[InkPoint]]
 
-    func makeUIView(context: Context) -> PadView {
-        let view = PadView()
-        view.onChange = { strokes = $0 }
-        return view
-    }
+    func makeUIView(context: Context) -> PadView { PadView(row: row) }
 
     func updateUIView(_ view: PadView, context: Context) {
-        view.onChange = { strokes = $0 }
-        if strokes.isEmpty { view.clear() }
+        view.onStroke = { strokes.append($0) }
+        view.show(strokes, on: row)
     }
 }
 
 final class PadView: UIView {
-    var onChange: ([[InkPoint]]) -> Void = { _ in }
+    var onStroke: ([InkPoint]) -> Void = { _ in }
+    private var row: WritingRow
     private var finished: [[InkPoint]] = []
     private var live: [InkPoint] = []
     private var pen: UITouch?
     private var startTime: TimeInterval?
-    private var lastHeight = 0.0
-    private let ink = CAShapeLayer()
+    private let finishedInk = CAShapeLayer()
+    private let liveInk = CAShapeLayer()
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
+    init(row: WritingRow) {
+        self.row = row
+        super.init(frame: .zero)
         backgroundColor = .clear
         isMultipleTouchEnabled = false
-        ink.fillColor = UIColor(Paper.ink).cgColor
-        layer.addSublayer(ink)
+        for ink in [finishedInk, liveInk] {
+            ink.fillColor = UIColor(Paper.ink).cgColor
+            layer.addSublayer(ink)
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// Keeps a half-written letter on its guide lines when the pad changes size.
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        defer { lastHeight = bounds.height }
-        guard lastHeight > 0, bounds.height > 0, bounds.height != lastHeight, !(finished.isEmpty && live.isEmpty) else { return }
-        let scale = bounds.height / lastHeight
-        func resize(_ stroke: [InkPoint]) -> [InkPoint] {
-            stroke.map { InkPoint(x: $0.x * scale, y: $0.y * scale, t: $0.t) }
-        }
-        finished = finished.map(resize)
-        live = resize(live)
-        redraw()
-        let strokes = finished
-        Task { onChange(strokes) }
+    private var placement: RowPlacement { RowPlacement(row, in: bounds.size) }
+
+    func show(_ strokes: [[InkPoint]], on row: WritingRow) {
+        guard strokes != finished || row != self.row else { return }
+        self.row = row
+        finished = strokes
+        if strokes.isEmpty { startTime = nil }
+        drawFinished()
     }
 
-    func clear() {
-        guard pen == nil, !finished.isEmpty else { return }
-        finished = []
-        startTime = nil
-        redraw()
+    /// Strokes are kept in letter units, so they stay on their line when the pad changes size.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        drawFinished()
+        drawLive()
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -89,33 +101,42 @@ final class PadView: UIView {
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { finish(touches) }
 
     private func add(_ touches: [UITouch]) {
+        let placement = placement
         for touch in touches {
             let place = touch.preciseLocation(in: self)
-            let point = InkPoint(x: min(max(place.x, 0), bounds.width), y: min(max(place.y, 0), bounds.height),
-                                 t: touch.timestamp - (startTime ?? touch.timestamp))
+            let inside = CGPoint(x: min(max(place.x, 0), bounds.width), y: min(max(place.y, 0), bounds.height))
+            let point = placement.fromPad(inside, time: touch.timestamp - (startTime ?? touch.timestamp))
             // Skip the tiny shakes of a resting finger.
-            if let last = live.last, hypot(point.x - last.x, point.y - last.y) < 1.5 { continue }
+            if let last = live.last, hypot(point.x - last.x, point.y - last.y) * placement.unit < 1 { continue }
             live.append(point)
         }
-        redraw()
+        drawLive()
     }
 
     private func finish(_ touches: Set<UITouch>) {
         guard let pen, touches.contains(pen) else { return }
         self.pen = nil
-        if !live.isEmpty { finished.append(live) }
+        let stroke = live
         live = []
-        redraw()
-        onChange(finished)
+        guard !stroke.isEmpty else { return }
+        finished.append(stroke)
+        drawFinished()
+        drawLive()
+        onStroke(stroke)
     }
 
-    private func redraw() {
+    private func drawFinished() { draw(finished, in: finishedInk) }
+    private func drawLive() { draw(live.isEmpty ? [] : [live], in: liveInk) }
+
+    private func draw(_ strokes: [[InkPoint]], in layer: CAShapeLayer) {
+        let placement = placement
         let path = CGMutablePath()
-        let width = bounds.height * (PadGuide.baseline - PadGuide.xHeightLine) * 0.115
-        for stroke in finished + [live] where !stroke.isEmpty { path.addPath(Ink.outline(stroke, width: width)) }
+        for stroke in strokes {
+            path.addPath(Ink.outline(stroke.map(placement.toPad), width: placement.unit * 0.12))
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        ink.path = path
+        layer.path = path
         CATransaction.commit()
     }
 }

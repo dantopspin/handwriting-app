@@ -79,7 +79,7 @@ public struct Composer: Sendable {
 
         let room = style.width - 2 * style.margin
         let widest = lines.map(width).max() ?? 0
-        let fitted = widest > 0 ? room / widest : style.largestXHeight
+        let fitted = widest > 0 ? 0.999 * room / widest : style.largestXHeight
         let scale = min(style.largestXHeight, max(style.smallestXHeight, fitted))
         let rows = lines.flatMap { wrap($0, to: room / scale) }
 
@@ -131,7 +131,7 @@ public struct Composer: Sendable {
         var random = SeededRandom(seed: seed &* 1_000_003 &+ UInt64(index) &* 7919 &+ UInt64(attempt) &* 104_729)
         let looseness = 1.2 - style.neatness
         // A rewritten word gets a little more air between letters, which helps most misreadings.
-        let gap = 0.24 + 0.05 * Double(min(attempt, 3))
+        let gap = 0.3 + 0.05 * Double(min(attempt, 3))
         var strokes: [[InkPoint]] = []
         var before: Edges?
         var pen = 0.0
@@ -144,7 +144,7 @@ public struct Composer: Sendable {
             }
             let turn = uses[character, default: Int(seed % 97)]
             uses[character] = turn + 1
-            var glyph = versions[(turn + attempt) % versions.count]
+            var glyph = versions[(turn + attempt) % versions.count].sized(for: character)
 
             let size = 1 + random.next(in: -0.05...0.05) * looseness
             let angle = random.next(in: -0.04...0.04) * looseness
@@ -160,7 +160,7 @@ public struct Composer: Sendable {
             }
 
             let edges = Edges(glyph)
-            if let before { pen += before.distance(to: edges, gap: gap + random.next(in: -0.04...0.04) * looseness) }
+            if let before { pen += before.distance(to: edges, gap: gap + ("!?".contains(character) ? 0.15 : 0) + random.next(in: -0.03...0.03) * looseness) }
             else { pen = -edges.minX }
             strokes += glyph.strokes.map { $0.map { InkPoint(x: $0.x + pen, y: $0.y, t: $0.t) } }
             before = edges
@@ -198,17 +198,26 @@ private struct Edges {
         }
     }
 
-    /// How far the pen moves on so that the closest parts of both letters are `gap` apart.
+    /// How far the pen moves on so that the white space between both letters looks like `gap`.
+    /// The eye judges the average space between the small-letter lines, not the closest point.
     func distance(to next: Edges, gap: Double) -> Double {
-        var needed = -Double.infinity
+        let core = -4 ... -1
+        let depth = 0.3
+        let rightMost = core.compactMap { right[$0] }.max() ?? maxX
+        let leftMost = core.compactMap { next.left[$0] }.min() ?? next.minX
+        let average = core.map { band in
+            max(right[band] ?? -.infinity, rightMost - depth) - min(next.left[band] ?? .infinity, leftMost + depth)
+        }.reduce(0, +) / Double(core.count)
+
+        // No two parts may come closer than this, at any height.
+        var closest = -Double.infinity
         for (band, edge) in right {
             for near in (band - 1)...(band + 1) {
-                if let other = next.left[near] { needed = max(needed, edge - other) }
+                if let other = next.left[near] { closest = max(closest, edge - other) }
             }
         }
         // Letters may tuck under each other a little ("To"), but never far.
-        let boxes = maxX - next.minX
-        return max(needed, boxes - 0.4) + gap
+        return max(average + gap, closest + gap * 0.85, maxX - next.minX - 0.4 + gap)
     }
 }
 

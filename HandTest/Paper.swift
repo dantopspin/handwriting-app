@@ -24,45 +24,40 @@ struct PaperSheet: View {
     }
 }
 
-/// A small tile showing one of your letters, or an empty place for it.
-struct LetterTile: View {
-    let character: Character
-    let glyph: Glyph?
+/// A small tile showing words you wrote, or an empty place for them.
+struct PhraseTile: View {
+    let phrase: String
+    let strokes: [[InkPoint]]?
     let isCurrent: Bool
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         ZStack {
-            if let glyph {
+            if let strokes {
                 RoundedRectangle(cornerRadius: 12)
                     .fill(Paper.fill(scheme))
                     .shadow(color: .black.opacity(scheme == .dark ? 0.5 : 0.18), radius: 3, y: 3)
-                GlyphShape(glyph: glyph).fill(Paper.ink)
+                RowShape(row: WritingRow(phrase), strokes: strokes).fill(Paper.ink)
             } else {
                 RoundedRectangle(cornerRadius: 12)
                     .fill(Color(.tertiarySystemFill).shadow(.inner(color: .black.opacity(0.2), radius: 3, y: 2)))
-                Text(String(character)).font(.title3).foregroundStyle(.secondary)
+                Text(phrase).font(.system(size: 17)).foregroundStyle(.secondary)
             }
             if isCurrent { RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 2) }
         }
-        .frame(width: 48, height: 56)
+        .frame(width: 104, height: 56)
         .contentShape(.rect)
     }
 }
 
-nonisolated struct GlyphShape: Shape {
-    let glyph: Glyph
+nonisolated struct RowShape: Shape {
+    let row: WritingRow
+    let strokes: [[InkPoint]]
 
     func path(in rect: CGRect) -> Path {
-        let points = glyph.strokes.joined()
-        guard let left = points.map(\.x).min(), let right = points.map(\.x).max() else { return Path() }
-        let unit = min(rect.height * 0.24, rect.width * 0.8 / max(right - left, 0.1))
-        let x = rect.midX - (left + right) / 2 * unit, y = rect.minY + rect.height * 0.64
+        let placement = RowPlacement(row, in: rect.size)
         var path = Path()
-        for stroke in glyph.strokes {
-            let placed = stroke.map { InkPoint(x: x + $0.x * unit, y: y + $0.y * unit, t: $0.t) }
-            path.addPath(Path(Ink.outline(placed, width: 1.8)))
-        }
+        for stroke in strokes { path.addPath(Path(Ink.outline(stroke.map(placement.toPad), width: 1.5))) }
         return path
     }
 }

@@ -47,6 +47,11 @@ public struct Hand: Codable, Sendable, Equatable {
         glyphs[String(character)] = list
     }
 
+    /// Uses only these versions of a character.
+    public mutating func replace(_ character: Character, with versions: [Glyph]) {
+        glyphs[String(character)] = versions
+    }
+
     /// The different characters a text needs, in the order they first appear.
     public static func characters(neededFor text: String) -> [Character] {
         var seen = Set<Character>()
