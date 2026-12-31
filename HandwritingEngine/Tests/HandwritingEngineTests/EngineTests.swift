@@ -91,6 +91,9 @@ private func hand(for text: String, versions: Int = 1) -> Hand {
     #expect(CheckedWriter.misread(words, in: ["dear", "Grandma", "I", "wear", "it"]) == [])
     #expect(CheckedWriter.misread(words, in: []) == [0, 1, 2, 3, 4])
     #expect(CheckedWriter.misread(["wear", "wear"], in: ["wear"]).count == 1)
+    #expect(CheckedWriter.misread(["Shall", "I", "bring"], in: ["ShallI", "bring"]) == [])
+    #expect(CheckedWriter.misread(["Shall", "I", "bring"], in: ["Shalll", "bring"]) == [])
+    #expect(CheckedWriter.misread(["Shall", "I", "bring"], in: ["ShollI", "bring"]) == [0, 1])
 }
 
 @Test func handSurvivesSaving() throws {
@@ -185,4 +188,64 @@ func drawPage() async throws {
     let file = try #require(CGImageDestinationCreateWithURL(url, "public.png" as CFString, 1, nil))
     CGImageDestinationAddImage(file, try #require(result.page.image(scale: 1.5)), nil)
     #expect(CGImageDestinationFinalize(file))
+}
+
+@Test func aSavedPageCanBeDrawnAgain() async {
+    let text = "hello there", hand = hand(for: text, versions: 2)
+    let result = await CheckedWriter(rounds: 3).write(text, in: hand, seed: 3)
+    #expect(Composer().compose(text, in: hand, seed: 3, attempts: result.attempts) == result.page)
+}
+
+@Test func ruledPagesKeepEqualLines() {
+    let page = Composer(style: PageStyle(emptyLine: 1)).compose("a\n\na\na", in: hand(for: "a"), seed: 1)
+    let gaps = zip(page.baselines, page.baselines.dropFirst()).map { $1 - $0 }
+    #expect(gaps.count == 3 && gaps.allSatisfy { abs($0 - page.lineSpacing) < 0.001 })
+}
+
+@Test func missingLettersComeFromAnotherHand() {
+    var mine = Hand()
+    mine.set(box(2), for: "a", version: 0)
+    let filled = mine.filled(from: hand(for: "ab"))
+    #expect(filled.versions(of: "a") == [box(2)])
+    #expect(!filled.versions(of: "b").isEmpty)
+}
+
+@Test func typedMarksBecomePenMarks() {
+    #expect(Hand.penText("“It’s” – ok…") == "\"It's\" - ok...")
+}
+
+@Test func fountainPenChangesWithDirection() {
+    func width(_ dx: Double, _ dy: Double) -> Double {
+        let line = (0...40).map { InkPoint(x: Double($0) * dx, y: Double($0) * dy, t: Double($0) * 0.01) }
+        let box = Ink.outline(line, width: 4, nib: .fountain).boundingBox
+        return min(box.width, box.height)
+    }
+    // Both of these are measured across a straight line, at 45 degrees either way.
+    let thin = Ink.outline((0...40).map { InkPoint(x: Double($0), y: -Double($0), t: Double($0) * 0.01) }, width: 4, nib: .fountain)
+    let thick = Ink.outline((0...40).map { InkPoint(x: Double($0), y: Double($0), t: Double($0) * 0.01) }, width: 4, nib: .fountain)
+    #expect(thin.boundingBox.width < thick.boundingBox.width - 0.5)
+    #expect(width(1, 0) > 2)
+}
+
+@Test func versionsOfAWordKeepTheirPlaces() {
+    let text = "ab cd", hand = hand(for: text, versions: 3)
+    let sheet = VersionSheet(words: [0, 1], from: [1: 5], count: 4) { Composer().compose(text, in: hand, seed: 1, attempts: $0) }
+    #expect(sheet.cells.filter { $0.word == 0 }.map(\.version) == [1, 2, 3, 4])
+    #expect(sheet.cells.filter { $0.word == 1 }.map(\.version) == [6, 7, 8, 9])
+    for (a, b) in zip(sheet.cells, sheet.cells.dropFirst()) { #expect(!a.frame.intersects(b.frame)) }
+    #expect(sheet.page.strokes.joined(\.x).max()! < sheet.page.size.width)
+}
+
+private extension [PlacedStroke] {
+    func joined(_ value: (InkPoint) -> Double) -> [Double] { flatMap { $0.points.map(value) } }
+}
+
+@Test func longPagesAreReadInParts() {
+    let text = Array(repeating: "ab", count: 30).joined(separator: "\n")
+    let page = Composer().compose(text, in: hand(for: "ab"), seed: 1)
+    let parts = page.parts(rows: 14)
+    #expect(parts.count == 3)
+    #expect(parts.map(\.page.strokes.count).reduce(0, +) == page.strokes.count)
+    let back = parts.flatMap { part in part.page.strokes.map { $0.points[0].y + part.top } }
+    #expect(zip(back, page.strokes).allSatisfy { abs($0 - $1.points[0].y) < 0.001 })
 }

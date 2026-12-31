@@ -1,0 +1,722 @@
+[
+ {
+  "id": 1,
+  "occasion": "thankYou",
+  "title": "For a gift",
+  "text": "Dear [name],\n\nThank you for the [gift]. I opened it, laughed out loud, and put it to use the same evening. You always seem to know what I would never buy for myself but love having.\n\nIt sits on [place] now, and I think of you every time I walk past.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 2,
+  "occasion": "thankYou",
+  "title": "For a birthday present",
+  "text": "Dear [name],\n\nThank you for remembering my birthday, and for the lovely [gift]. It was the last thing I opened and the first thing I showed everyone.\n\nI hope we can celebrate properly soon. The cake is on me.\n\nYours,\n[your name]"
+ },
+ {
+  "id": 3,
+  "occasion": "thankYou",
+  "title": "For dinner",
+  "text": "Dear [name],\n\nThank you for last night. The food was wonderful, and I am still thinking about the [dish]. Even better was sitting around your table for so long that nobody noticed the time.\n\nNext time it is our turn to cook. Please lower your expectations now.\n\nWarmly,\n[your name]"
+ },
+ {
+  "id": 4,
+  "occasion": "thankYou",
+  "title": "For letting us stay",
+  "text": "Dear [name],\n\nThank you for having us. You gave us a warm bed, a full breakfast and far more of your time than we had any right to.\n\nWe came home rested, which almost never happens after a trip. Our door is always open to you too.\n\nWith love from us both,\n[your name]"
+ },
+ {
+  "id": 5,
+  "occasion": "thankYou",
+  "title": "To a teacher",
+  "text": "Dear [teacher],\n\nThank you for this year. [Child] used to say \"I can't\" about [subject]. Now we hear \"wait, let me show you.\"\n\nThat change is your work, and we noticed it every single week. We will not forget it.\n\nWith gratitude,\n[your name]"
+ },
+ {
+  "id": 6,
+  "occasion": "thankYou",
+  "title": "To a nurse or doctor",
+  "text": "Dear [name],\n\nThank you for the way you looked after [person]. You explained everything twice without being asked, and you were kind at the hours when kindness is hardest.\n\nWe were frightened, and you made it easier. I wanted you to have that in writing.\n\nWith all our thanks,\n[your name]"
+ },
+ {
+  "id": 7,
+  "occasion": "thankYou",
+  "title": "To a colleague",
+  "text": "Hi [name],\n\nThank you for stepping in on [project]. You had plenty of your own work and you helped anyway, without making me feel bad about asking.\n\nIt went well because of you, and I have told [manager] so.\n\nI owe you a coffee, or several.\n[your name]"
+ },
+ {
+  "id": 8,
+  "occasion": "thankYou",
+  "title": "After an interview",
+  "text": "Dear [name],\n\nThank you for meeting me on [day]. I enjoyed hearing how your team works, especially what you said about [topic].\n\nOur talk made me want the job even more. If there is anything else you would like to know, I am glad to help.\n\nKind regards,\n[your name]"
+ },
+ {
+  "id": 9,
+  "occasion": "thankYou",
+  "title": "To a neighbour",
+  "text": "Dear [name],\n\nThank you for watering the plants and feeding [pet] while we were away. Both look healthier than when we left, which is a little embarrassing.\n\nPlease knock any time we can return the favour.\n\nYour neighbours at number [number],\n[your name]"
+ },
+ {
+  "id": 10,
+  "occasion": "thankYou",
+  "title": "To my parents",
+  "text": "Dear Mum and Dad,\n\nI don't say this often enough, so I am writing it down. Thank you. For the lifts, the packed lunches, the late calls, and for pretending not to worry when you did.\n\nThe older I get, the more of it I notice.\n\nAll my love,\n[your name]"
+ },
+ {
+  "id": 11,
+  "occasion": "thankYou",
+  "title": "For being there",
+  "text": "Dear [name],\n\nYou didn't try to fix anything. You just came over, put the kettle on and stayed.\n\nI don't think you know how much that helped, so I am telling you now. Thank you for being that kind of friend.\n\nAlways,\n[your name]"
+ },
+ {
+  "id": 12,
+  "occasion": "thankYou",
+  "title": "For good advice",
+  "text": "Dear [name],\n\nYou told me to [advice]. I nodded, went home, ignored it for a month, and then did it.\n\nYou were right. Thank you for being honest with me when it would have been easier to agree.\n\nWith thanks,\n[your name]"
+ },
+ {
+  "id": 13,
+  "occasion": "thankYou",
+  "title": "To a customer",
+  "text": "Dear [name],\n\nThank you for your order. We are a small shop, and every parcel is packed by hand by the person writing this note.\n\nIf anything isn't right, tell us and we will put it right. We hope you enjoy your [item].\n\nBest wishes,\n[your name], [shop]"
+ },
+ {
+  "id": 14,
+  "occasion": "thankYou",
+  "title": "For a donation",
+  "text": "Dear [name],\n\nThank you for your gift to [cause]. Because of people like you we were able to [result] this year.\n\nIt may have taken you a few minutes. It will matter here for much longer.\n\nWith sincere thanks,\n[your name]"
+ },
+ {
+  "id": 15,
+  "occasion": "thankYou",
+  "title": "Just thank you",
+  "text": "[Name],\n\nNo occasion. I was thinking about people who make my life better, and you came to mind first.\n\nThank you.\n\n[your name]"
+ },
+ {
+  "id": 16,
+  "occasion": "love",
+  "title": "I was thinking of you",
+  "text": "My darling,\n\nI was in the middle of an ordinary day when I thought of you, and then it wasn't so ordinary.\n\nThat's all. I just wanted you to know it still happens, all the time.\n\nYours,\n[your name]"
+ },
+ {
+  "id": 17,
+  "occasion": "love",
+  "title": "For our anniversary",
+  "text": "My love,\n\n[Number] years. I remember what you wore, what we ate, and how nervous I was. I had no idea how lucky I was about to be.\n\nI would choose you again, on a good day or a terrible one. Happy anniversary.\n\nAll my love,\n[your name]"
+ },
+ {
+  "id": 18,
+  "occasion": "love",
+  "title": "When you are far away",
+  "text": "My darling,\n\nThe flat is too quiet. I made coffee for two again this morning and drank both cups out of loyalty.\n\n[Number] more days. I am counting them, and I am not even pretending that I'm not.\n\nCome home soon,\n[your name]"
+ },
+ {
+  "id": 19,
+  "occasion": "love",
+  "title": "Valentine's Day",
+  "text": "Dear [name],\n\nThey say you should be mysterious on Valentine's Day. I have never managed that with you.\n\nSo, plainly: I love you. I like you, too, which is rarer than people think.\n\nBe mine for another year?\n[your name]"
+ },
+ {
+  "id": 20,
+  "occasion": "love",
+  "title": "Good morning",
+  "text": "Good morning, you.\n\nI left early and didn't want to wake you. There is coffee in the pot, and the last [treat] is yours. That is how serious this is.\n\nSee you tonight.\n[your name]"
+ },
+ {
+  "id": 21,
+  "occasion": "love",
+  "title": "I'm sorry",
+  "text": "My love,\n\nI am sorry about [what happened]. You were trying to tell me something, and I was busy trying to be right.\n\nYou deserved better from me. I would like to listen properly this time, whenever you are ready.\n\nI love you,\n[your name]"
+ },
+ {
+  "id": 22,
+  "occasion": "love",
+  "title": "The first letter",
+  "text": "Dear [name],\n\nI have started this letter four times. It turns out I am braver on paper, but only slightly.\n\nI like you. I like how you [something they do]. I would love to take you to [place] and find out what else I like.\n\nSay yes, or say maybe.\n[your name]"
+ },
+ {
+  "id": 23,
+  "occasion": "love",
+  "title": "Things I love about you",
+  "text": "[Name], a short list:\n\n1. How you laugh before you finish the joke.\n2. That you always [habit].\n3. The way you say my name.\n4. How you are kind when nobody is watching.\n5. That this list was hard to keep to five.\n\nLove,\n[your name]"
+ },
+ {
+  "id": 24,
+  "occasion": "love",
+  "title": "Will you marry me",
+  "text": "My darling,\n\nI have practised saying this out loud, and it never sounds big enough. So I am writing it, slowly, in my best hand.\n\nI want the rest of it with you. The holidays and the bills, the good news and the long nights.\n\nWill you marry me?\n\n[your name]"
+ },
+ {
+  "id": 25,
+  "occasion": "love",
+  "title": "To my husband",
+  "text": "To my husband,\n\nThank you for being the person I tell first. Good news doesn't feel real until you know it, and bad news gets smaller.\n\nI don't say it every day. I mean it every day.\n\nYour wife,\n[your name]"
+ },
+ {
+  "id": 26,
+  "occasion": "love",
+  "title": "To my wife",
+  "text": "To my wife,\n\nYou were reading on the sofa last night and didn't see me looking. I thought: this is it. This is what everyone is searching for.\n\nThank you for this life with me.\n\nYour husband,\n[your name]"
+ },
+ {
+  "id": 27,
+  "occasion": "love",
+  "title": "For a hard week",
+  "text": "My love,\n\nI know this week has been heavy. You don't need to be cheerful for me, and you don't need to have a plan.\n\nI will take care of dinner. You take care of the sofa. We will get through the rest together.\n\nAlways on your side,\n[your name]"
+ },
+ {
+  "id": 28,
+  "occasion": "love",
+  "title": "A note for your bag",
+  "text": "You found it!\n\nThis is a small note to say that someone is thinking about you right now, whatever time it is.\n\nGood luck with [event]. You will be brilliant.\n\n[your name]"
+ },
+ {
+  "id": 29,
+  "occasion": "love",
+  "title": "To my child",
+  "text": "Dear [child],\n\nOne day you will be too big to carry, so I am writing this while you are still small enough.\n\nYou make every day louder and better. I am proud of you when you win, when you lose, and when you are just eating toast.\n\nI love you, always,\n[your name]"
+ },
+ {
+  "id": 30,
+  "occasion": "love",
+  "title": "To my best friend",
+  "text": "Dear [name],\n\nPeople write love letters to the wrong people all the time. This one should have gone to you years ago.\n\nYou know all my stories and you still laugh in the right places. I don't know who I would be without you.\n\nWith so much love,\n[your name]"
+ },
+ {
+  "id": 31,
+  "occasion": "everyday",
+  "title": "Shopping list",
+  "text": "Shopping\n\n- Milk\n- Eggs\n- Bread\n- Butter\n- Tomatoes\n- Onions\n- Coffee\n- Something nice for tonight"
+ },
+ {
+  "id": 32,
+  "occasion": "everyday",
+  "title": "Today's list",
+  "text": "Today\n\n- [the one thing that matters]\n- [a small thing]\n- [a call to make]\n- Go outside for ten minutes\n- Stop at six"
+ },
+ {
+  "id": 33,
+  "occasion": "everyday",
+  "title": "A note on the door",
+  "text": "Back at [time].\n\nIf it's urgent, call me on [number]. Parcels can go to [neighbour] next door.\n\nThank you!\n[your name]"
+ },
+ {
+  "id": 34,
+  "occasion": "everyday",
+  "title": "Recipe card",
+  "text": "[Dish]\nServes [number], takes [time]\n\nYou need:\n- [ingredient]\n- [ingredient]\n- [ingredient]\n\n1. [First step]\n2. [Second step]\n3. [Third step]\n\nTip: it tastes better the next day."
+ },
+ {
+  "id": 35,
+  "occasion": "everyday",
+  "title": "Lunchbox note",
+  "text": "Hi [name]!\n\nEat the apple first. Just kidding, I know you won't.\n\nHave a great day. I can't wait to hear about it.\n\nLove,\n[your name]"
+ },
+ {
+  "id": 36,
+  "occasion": "everyday",
+  "title": "For the house sitter",
+  "text": "Welcome!\n\nThe wifi is [network] and the password is on the fridge. [Pet] eats at [time] and will tell you it's earlier.\n\nWater the plants on [day]. The back door sticks, so lift and push.\n\nHelp yourself to anything. Thank you for doing this!\n[your name]"
+ },
+ {
+  "id": 37,
+  "occasion": "everyday",
+  "title": "Diary page",
+  "text": "[Date]\n\nToday I woke up at [time] and felt [feeling].\n\nThe best part of the day was [moment].\n\nSomething I want to remember: [detail].\n\nTomorrow I would like to [plan]."
+ },
+ {
+  "id": 38,
+  "occasion": "everyday",
+  "title": "Three good things",
+  "text": "[Date]\n\nThree good things today:\n\n1. [something small]\n2. [something someone did]\n3. [something I did]\n\nOne thing I can let go of: [worry]."
+ },
+ {
+  "id": 39,
+  "occasion": "everyday",
+  "title": "Moving to a new address",
+  "text": "Dear [name],\n\nWe have moved! Our new address is:\n\n[street]\n[town]\n\nThere are still boxes everywhere, but the kettle is unpacked, so you are welcome any time.\n\nLove,\n[your name]"
+ },
+ {
+  "id": 40,
+  "occasion": "everyday",
+  "title": "New neighbour",
+  "text": "Hello!\n\nWelcome to the street. We are [names] at number [number].\n\nBins go out on [day], the bakery on the corner sells out by ten, and if you ever need a ladder, we have one.\n\nSee you soon,\n[your name]"
+ },
+ {
+  "id": 41,
+  "occasion": "everyday",
+  "title": "Hello from here",
+  "text": "Dear [name],\n\nGreetings from [place]! The weather is [weather], the food is [food], and I have already got lost twice.\n\nYesterday we saw [sight]. You would have loved it.\n\nHome on [day]. I'll bring something back.\n[your name]"
+ },
+ {
+  "id": 42,
+  "occasion": "everyday",
+  "title": "To an old friend",
+  "text": "Dear [name],\n\nIt has been far too long. I found an old photo of us at [place] and laughed at our hair for a good five minutes.\n\nHow are you, really? Write back, or call, or just turn up.\n\nYour old friend,\n[your name]"
+ },
+ {
+  "id": 43,
+  "occasion": "everyday",
+  "title": "Get well soon",
+  "text": "Dear [name],\n\nI hear you are stuck in bed. Rest properly, watch something silly, and let other people do things for you for once.\n\nI am bringing soup on [day]. No need to tidy up.\n\nGet well soon,\n[your name]"
+ },
+ {
+  "id": 44,
+  "occasion": "everyday",
+  "title": "Good luck",
+  "text": "Dear [name],\n\nBig day! You have done the work, and it shows, even if you can't see it from where you are standing.\n\nTake a breath. Whatever happens, we are getting [food] afterwards.\n\nGood luck!\n[your name]"
+ },
+ {
+  "id": 45,
+  "occasion": "everyday",
+  "title": "Goodbye to a colleague",
+  "text": "Dear [name],\n\nSo you are really leaving. Who will laugh at my jokes in meetings now?\n\nIt has been a pleasure to work with you. Your new team is lucky, and I hope they know it by Friday.\n\nStay in touch,\n[your name]"
+ },
+ {
+  "id": 46,
+  "occasion": "wedding",
+  "title": "Congratulations",
+  "text": "Dear [name] and [name],\n\nCongratulations! It was a joy to hear your news, and nobody who knows you two was surprised.\n\nWe wish you a long and happy life together, with plenty of laughter and only the small kind of arguments.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 47,
+  "occasion": "wedding",
+  "title": "For very close friends",
+  "text": "Dear [name] and [name],\n\nI have watched you two from the very first awkward dinner, and I feel I deserve some credit.\n\nYou are better together, and you were pretty good apart. I love you both. Be happy.\n\nAlways yours,\n[your name]"
+ },
+ {
+  "id": 48,
+  "occasion": "wedding",
+  "title": "Short and simple",
+  "text": "[Name] and [name],\n\nMay you always have as much to laugh about as you do today.\n\nWith all our best wishes,\n[your name]"
+ },
+ {
+  "id": 49,
+  "occasion": "wedding",
+  "title": "Engagement",
+  "text": "Dear [name] and [name],\n\nYou're engaged! We read your message, shouted, and then read it again to be sure.\n\nWe are so happy for you both. Enjoy this part, before anyone mentions seating plans.\n\nLots of love,\n[your name]"
+ },
+ {
+  "id": 50,
+  "occasion": "wedding",
+  "title": "Invitation",
+  "text": "Together with their families\n\n[Name]\nand\n[Name]\n\ninvite you to celebrate their wedding\non [date] at [time]\n\n[place]\n\nDinner and dancing to follow"
+ },
+ {
+  "id": 51,
+  "occasion": "wedding",
+  "title": "Save the date",
+  "text": "Save the date!\n\n[Name] and [name]\nare getting married\n\n[date]\n[town]\n\nInvitation to follow. Please start practising your dancing."
+ },
+ {
+  "id": 52,
+  "occasion": "wedding",
+  "title": "Yes, we'll be there",
+  "text": "Dear [name] and [name],\n\nThank you for your invitation. We would love to come, and we have already argued about what to wear.\n\nThere will be [number] of us. [Any food needs].\n\nWe can't wait,\n[your name]"
+ },
+ {
+  "id": 53,
+  "occasion": "wedding",
+  "title": "Sorry, we can't come",
+  "text": "Dear [name] and [name],\n\nThank you for inviting us to your wedding. We are so sorry that we can't be there on [date].\n\nWe will raise a glass to you from here, and we want to see every photo when you are back.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 54,
+  "occasion": "wedding",
+  "title": "Thank you for coming",
+  "text": "Dear [name],\n\nThank you for coming to our wedding, and for your generous gift. We will use it for [plan].\n\nThe day went by in a blur, but we remember your face in the crowd, and it made us happy.\n\nWith love,\n[name] and [name]"
+ },
+ {
+  "id": 55,
+  "occasion": "wedding",
+  "title": "Will you be my bridesmaid",
+  "text": "Dear [name],\n\nYou have been there for the bad haircuts, the worse boyfriends and every important phone call. I can't imagine this day without you next to me.\n\nWill you be my bridesmaid?\n\nAll my love,\n[your name]"
+ },
+ {
+  "id": 56,
+  "occasion": "wedding",
+  "title": "Will you be my best man",
+  "text": "[Name],\n\nI need someone beside me who will hold the rings, calm me down, and leave out the story about [place].\n\nThere was never anyone else on the list. Will you be my best man?\n\n[your name]"
+ },
+ {
+  "id": 57,
+  "occasion": "wedding",
+  "title": "My vows",
+  "text": "[Name],\n\nI promise to listen, even when I think I know the answer. I promise to make you laugh on the days you don't want to.\n\nI will be on your side, in public and at home. I will keep choosing you, on ordinary days most of all.\n\nThis is my promise to you."
+ },
+ {
+  "id": 58,
+  "occasion": "wedding",
+  "title": "To my daughter on her wedding day",
+  "text": "My darling [name],\n\nThis morning I looked at you and saw the bride, and also the girl who wore wellingtons to every party.\n\nYou have found someone who sees how wonderful you are. We always knew. Be happy, and call on Sundays.\n\nAll my love,\n[your name]"
+ },
+ {
+  "id": 59,
+  "occasion": "wedding",
+  "title": "To my son on his wedding day",
+  "text": "Dear [name],\n\nToday you start a family of your own. I am prouder than I can say in a speech, so I am saying it here.\n\nBe patient, be kind, and say sorry first. You already know how to love. We have seen it.\n\nWith all my love,\n[your name]"
+ },
+ {
+  "id": 60,
+  "occasion": "wedding",
+  "title": "Table toast",
+  "text": "To [name] and [name]:\n\nMay your home be warm, your fridge be full, and your friends live close by.\n\nMay you always have something to talk about, and someone to be quiet with.\n\nTo the happy couple!"
+ },
+ {
+  "id": 61,
+  "occasion": "condolence",
+  "title": "So sorry for your loss",
+  "text": "Dear [name],\n\nI was so sorry to hear about [person]. I know how much you loved each other.\n\nThere is nothing I can write that will make this easier. I only want you to know that I am thinking of you, and that I am here.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 62,
+  "occasion": "condolence",
+  "title": "Loss of a mother",
+  "text": "Dear [name],\n\nI am so sorry about your mum. She had a way of making everyone feel expected, as if she had been hoping you in particular would walk in.\n\nI see a lot of her in you.\n\nThinking of you every day,\n[your name]"
+ },
+ {
+  "id": 63,
+  "occasion": "condolence",
+  "title": "Loss of a father",
+  "text": "Dear [name],\n\nI was very sad to hear that your father has died. I remember him [memory], and I have been smiling and crying about it since yesterday.\n\nHe was so proud of you. He told everyone, whenever you weren't listening.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 64,
+  "occasion": "condolence",
+  "title": "Loss of a partner",
+  "text": "Dear [name],\n\nI am so sorry. You and [person] were one of those couples that made the rest of us hopeful.\n\nPlease don't feel you must answer this. I will call on [day], and if you don't want to talk, we can just sit.\n\nWith all my love,\n[your name]"
+ },
+ {
+  "id": 65,
+  "occasion": "condolence",
+  "title": "Loss of a grandparent",
+  "text": "Dear [name],\n\nI am sorry to hear about your [grandmother or grandfather]. You told me so many stories that I feel as if I knew them too.\n\nThose stories are yours to keep. I hope you will go on telling them.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 66,
+  "occasion": "condolence",
+  "title": "Loss of a friend",
+  "text": "Dear [name],\n\nI heard about [person], and I am so sorry. Losing a friend is a real loss, even if the world doesn't always give you time off for it.\n\nIf you want to talk about them, I would love to listen.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 67,
+  "occasion": "condolence",
+  "title": "Loss of a baby",
+  "text": "Dear [name] and [name],\n\nWe are so very sorry. Your baby was loved, and is loved, and we will not forget.\n\nYou don't have to be strong with us. We are here today, and we will still be here in a month and in a year.\n\nWith all our love,\n[your name]"
+ },
+ {
+  "id": 68,
+  "occasion": "condolence",
+  "title": "Loss of a pet",
+  "text": "Dear [name],\n\nI am so sorry about [pet]. Anyone who says it was only an animal never met yours.\n\n[Pet] had a warm home and someone to greet at the door every day. That is a good life, and you gave it.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 69,
+  "occasion": "condolence",
+  "title": "To a colleague",
+  "text": "Dear [name],\n\nI was sorry to hear about the death of your [relative]. Please take all the time you need, and don't worry about work. We have it covered.\n\nAll of us are thinking of you and your family.\n\nWith sympathy,\n[your name]"
+ },
+ {
+  "id": 70,
+  "occasion": "condolence",
+  "title": "To someone I don't know well",
+  "text": "Dear [name],\n\nWe have only met a few times, but I wanted to write. I was very sorry to hear about [person].\n\nI hope you have good people around you, and some quiet moments among the busy ones.\n\nWith sincere sympathy,\n[your name]"
+ },
+ {
+  "id": 71,
+  "occasion": "condolence",
+  "title": "From the family",
+  "text": "Dear [family name] family,\n\nWe were deeply sorry to hear of the death of [person]. [Person] was a good neighbour and a good friend, and will be missed on this street.\n\nOur thoughts are with all of you.\n\nWith sympathy,\nthe [your family name] family"
+ },
+ {
+  "id": 72,
+  "occasion": "condolence",
+  "title": "A memory to share",
+  "text": "Dear [name],\n\nI wanted to give you a story about [person] that you may not know.\n\nIt was [when and where]. [What happened.]\n\nI have never forgotten it. I am so sorry they are gone, and so glad I knew them.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 73,
+  "occasion": "condolence",
+  "title": "Practical help",
+  "text": "Dear [name],\n\nI am so sorry about [person].\n\nI won't ask what you need, because I know that is one more question. I will leave dinner at your door on [day], and I can take the children on [day].\n\nJust say no if it doesn't suit.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 74,
+  "occasion": "condolence",
+  "title": "A few weeks later",
+  "text": "Dear [name],\n\nI know the cards have stopped by now, and that this is often when it gets quiet.\n\nI haven't forgotten. I am still thinking of you and [person]. Shall we go for a walk on [day]?\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 75,
+  "occasion": "condolence",
+  "title": "Thank you for your sympathy",
+  "text": "Dear [name],\n\nThank you for your kind words when [person] died, and for the [flowers or card].\n\nWe read every letter, some of them many times. It helped to know how many people cared.\n\nWith gratitude,\n[your name] and family"
+ },
+ {
+  "id": 76,
+  "occasion": "study",
+  "title": "Lecture notes",
+  "text": "[Subject], [date]\nTopic: [topic]\n\nMain idea:\n[one sentence in my own words]\n\nKey points\n- [point]\n- [point]\n- [point]\n\nWords to look up: [word], [word]\n\nQuestion for next time: [question]"
+ },
+ {
+  "id": 77,
+  "occasion": "study",
+  "title": "Chapter summary",
+  "text": "Chapter [number]: [title]\n\nWhat it is about:\n[two sentences]\n\nWhat I should remember\n1. [idea]\n2. [idea]\n3. [idea]\n\nOne example: [example]\n\nHow it connects to the last chapter: [link]"
+ },
+ {
+  "id": 78,
+  "occasion": "study",
+  "title": "Questions and answers",
+  "text": "Test myself: [topic]\n\nQ: [question]\nA: [answer]\n\nQ: [question]\nA: [answer]\n\nQ: [question]\nA: [answer]\n\nGot wrong last time: [question]"
+ },
+ {
+  "id": 79,
+  "occasion": "study",
+  "title": "Exam plan",
+  "text": "Exam: [subject], [date]\n\nWeek 1: read chapters [numbers]\nWeek 2: practise [topic]\nWeek 3: old exam papers\nLast days: only the hard parts\n\nEvery day: 40 minutes, then a real break.\nThe night before: sleep."
+ },
+ {
+  "id": 80,
+  "occasion": "study",
+  "title": "Essay outline",
+  "text": "Essay: [question]\n\nOpening: my answer in one sentence is [answer].\n\n1. First reason: [reason]\nProof: [source]\n\n2. Second reason: [reason]\nProof: [source]\n\n3. The other side says [argument], but [reply].\n\nEnding: why it matters."
+ },
+ {
+  "id": 81,
+  "occasion": "study",
+  "title": "Lab report",
+  "text": "Experiment: [title]\nDate: [date]\n\nAim: to find out [question].\n\nI expect: [guess], because [reason].\n\nMethod\n1. [step]\n2. [step]\n3. [step]\n\nResult: [what happened]\n\nWhat went wrong: [error]\nConclusion: [answer]"
+ },
+ {
+  "id": 82,
+  "occasion": "study",
+  "title": "Vocabulary list",
+  "text": "New words: [language]\n\n[word] = [meaning]\n[word] = [meaning]\n[word] = [meaning]\n[word] = [meaning]\n[word] = [meaning]\n\nUse one in a sentence:\n[sentence]\n\nTest again in three days."
+ },
+ {
+  "id": 83,
+  "occasion": "study",
+  "title": "Book report",
+  "text": "[Title]\nby [author]\n\nThe story: [three sentences, no ending]\n\nThe character I liked most was [name], because [reason].\n\nThe part I will remember: [scene]\n\nWould I give it to a friend? [Yes or no], because [reason]."
+ },
+ {
+  "id": 84,
+  "occasion": "study",
+  "title": "Photosynthesis",
+  "text": "Photosynthesis\n\nPlants use light to turn water and carbon dioxide into sugar and oxygen.\n\nWhere: in the chloroplasts, mostly in the leaves\nGreen colour: chlorophyll\n\nNeeds: light, water, carbon dioxide\nMakes: glucose, oxygen\n\nRemember: the oxygen comes from the water, not from the carbon dioxide."
+ },
+ {
+  "id": 85,
+  "occasion": "study",
+  "title": "The water cycle",
+  "text": "The water cycle\n\n1. Evaporation: the sun warms water, and it rises as vapour.\n2. Condensation: the vapour cools and forms clouds.\n3. Precipitation: it falls as rain, snow or hail.\n4. Collection: it gathers in rivers, lakes, seas and under the ground.\n\nThen it starts again, with the same water."
+ },
+ {
+  "id": 86,
+  "occasion": "study",
+  "title": "Solving an equation",
+  "text": "How to solve 3x + 5 = 20\n\n1. Take 5 from both sides: 3x = 15\n2. Divide both sides by 3: x = 5\n3. Check: 3 × 5 + 5 = 20\n\nRule: whatever I do to one side, I do to the other."
+ },
+ {
+  "id": 87,
+  "occasion": "study",
+  "title": "Area and volume",
+  "text": "Shapes to know\n\nRectangle: area = length × width\nTriangle: area = base × height ÷ 2\nCircle: area = π × r²\nCircle: distance around = 2 × π × r\n\nBox: volume = length × width × height\n\nAlways write the unit: cm² for area, cm³ for volume."
+ },
+ {
+  "id": 88,
+  "occasion": "study",
+  "title": "A date in history",
+  "text": "[Event], [year]\n\nBefore: [what life was like]\n\nWhy it happened\n- [cause]\n- [cause]\n\nWhat happened: [three sentences]\n\nAfter: [what changed]\n\nPeople to know: [name], [name]"
+ },
+ {
+  "id": 89,
+  "occasion": "study",
+  "title": "Group project",
+  "text": "Project: [title]\nDue: [date]\n\nWho does what\n[name]: [task]\n[name]: [task]\n[name]: [task]\n\nWe meet on [day] at [time].\n\nFirst draft by [date]. Nobody edits on the last night!"
+ },
+ {
+  "id": 90,
+  "occasion": "study",
+  "title": "A note to myself before the exam",
+  "text": "Dear me,\n\nYou have studied for this. You know more than you feel you know right now.\n\nRead each question twice. Start with one you like. If you get stuck, move on and come back.\n\nIt is one exam, on one day. Breathe.\n\n[your name]"
+ },
+ {
+  "id": 91,
+  "occasion": "birthday",
+  "title": "Happy birthday",
+  "text": "Dear [name],\n\nHappy birthday! I hope today brings good cake, good company and at least one surprise that you actually like.\n\nYou deserve a day that is all about you. Enjoy every minute.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 92,
+  "occasion": "birthday",
+  "title": "To my best friend",
+  "text": "Dear [name],\n\nAnother year of you! We have now been friends for so long that you know too much, and I can never let you go.\n\nThank you for all of it. Tonight, the first round is mine.\n\nHappy birthday,\n[your name]"
+ },
+ {
+  "id": 93,
+  "occasion": "birthday",
+  "title": "To my mum",
+  "text": "Dear Mum,\n\nHappy birthday! You spent years making mine special, with candles, cakes and presents hidden in places we all knew about.\n\nToday it's your turn. Sit down. No, really, sit down.\n\nI love you,\n[your name]"
+ },
+ {
+  "id": 94,
+  "occasion": "birthday",
+  "title": "To my dad",
+  "text": "Dear Dad,\n\nHappy birthday! Thank you for teaching me to [skill], and for every time you said \"let me have a look at it.\"\n\nI still call you first when something breaks. I always will.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 95,
+  "occasion": "birthday",
+  "title": "To my sister",
+  "text": "Dear [name],\n\nHappy birthday to the only person who remembers our childhood the way it really was.\n\nWe fought over [thing], and I would like it noted that I was right. I am so glad I got you.\n\nLove,\n[your name]"
+ },
+ {
+  "id": 96,
+  "occasion": "birthday",
+  "title": "To my brother",
+  "text": "Dear [name],\n\nHappy birthday! You are proof that someone can be very annoying and one of my favourite people at the same time.\n\nHave a great day. You can have the bigger piece, just this once.\n\nYour [sister or brother],\n[your name]"
+ },
+ {
+  "id": 97,
+  "occasion": "birthday",
+  "title": "To my grandmother",
+  "text": "Dear Grandma,\n\nHappy birthday! I wish I could bring you flowers myself today. I am sending this letter ahead of me instead.\n\nI still make your [dish], and it still isn't as good as yours. Please don't tell me the secret on the phone. Show me.\n\nLots of love,\n[your name]"
+ },
+ {
+  "id": 98,
+  "occasion": "birthday",
+  "title": "To my grandfather",
+  "text": "Dear Grandpa,\n\nHappy birthday! I have been telling my friends your story about [story], and I tell it almost as well as you.\n\nKeep a chair free for me. I am coming on [day], and I want to hear another one.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 99,
+  "occasion": "birthday",
+  "title": "To a child",
+  "text": "Dear [name],\n\nHappy birthday! You are [age] today! That is a very good number.\n\nYou can now run faster, jump higher and stay up a tiny bit later. Ask your parents about that last one.\n\nA big hug from\n[your name]"
+ },
+ {
+  "id": 100,
+  "occasion": "birthday",
+  "title": "Eighteen",
+  "text": "Dear [name],\n\nEighteen! You are officially grown up. Here is the secret: nobody else feels grown up either.\n\nMake mistakes, make friends, and call home. The world is lucky to be getting you.\n\nHappy birthday,\n[your name]"
+ },
+ {
+  "id": 101,
+  "occasion": "birthday",
+  "title": "A big round number",
+  "text": "Dear [name],\n\n[Age]! It suits you. You have the stories of someone much older and the energy of someone who should really sit down.\n\nHere is to everything you have done, and to all that you are still planning.\n\nHappy birthday,\n[your name]"
+ },
+ {
+  "id": 102,
+  "occasion": "birthday",
+  "title": "To my love",
+  "text": "My darling,\n\nHappy birthday. Today is my favourite day of the year, because without it there would be none of the others.\n\nI have planned something for [time]. Wear [clothes], and don't ask questions.\n\nAll my love,\n[your name]"
+ },
+ {
+  "id": 103,
+  "occasion": "birthday",
+  "title": "To a colleague",
+  "text": "Dear [name],\n\nHappy birthday from all of us! You make Mondays easier, and that is not a small thing.\n\nThere is cake in the kitchen at [time]. Please act surprised.\n\nBest wishes,\n[your name]"
+ },
+ {
+  "id": 104,
+  "occasion": "birthday",
+  "title": "Sorry it's late",
+  "text": "Dear [name],\n\nHappy birthday! Yes, I know. It was on [day].\n\nI could say that the post was slow, but we both know me. I did think of you, and I hope it was a wonderful day.\n\nLate, but with love,\n[your name]"
+ },
+ {
+  "id": 105,
+  "occasion": "birthday",
+  "title": "Party invitation",
+  "text": "You're invited!\n\n[Name] is turning [age], and we would love you to be there.\n\nWhen: [date], [time]\nWhere: [place]\nBring: yourself, and an appetite\n\nPlease let us know by [date].\n\n[your name], [phone]"
+ },
+ {
+  "id": 106,
+  "occasion": "holidays",
+  "title": "Merry Christmas",
+  "text": "Dear [name],\n\nMerry Christmas! I hope your house is warm, your table is full, and somebody else does the washing up.\n\nThank you for being part of our year. We hope to see much more of you in the next one.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 107,
+  "occasion": "holidays",
+  "title": "Christmas from far away",
+  "text": "Dear [name],\n\nThis year we can't be at your table, and I will miss it all: the noise, the [food], even the board games.\n\nPlease leave my chair where it is. I am with you in spirit, and next year I will be there in person.\n\nMerry Christmas,\n[your name]"
+ },
+ {
+  "id": 108,
+  "occasion": "holidays",
+  "title": "Our year",
+  "text": "Dear friends,\n\nHere is our year in short.\n\nIn spring we [news]. In summer we [news]. [Name] started [school or job], and [name] finally learned to [skill].\n\nIt wasn't all easy, but we are well, and we are grateful for you.\n\nHappy holidays from\n[your names]"
+ },
+ {
+  "id": 109,
+  "occasion": "holidays",
+  "title": "Dear Santa",
+  "text": "Dear Santa,\n\nMy name is [name] and I am [age] years old. I have been good this year. Well, mostly.\n\nI would like [wish], please. And something nice for my [person].\n\nWe will leave you milk and biscuits, and a carrot for the reindeer.\n\nLove,\n[name]"
+ },
+ {
+  "id": 110,
+  "occasion": "holidays",
+  "title": "Happy New Year",
+  "text": "Dear [name],\n\nHappy New Year! I hope it brings you good health, good news and a few lovely days that you never planned.\n\nThank you for everything in the old one. Let's see each other more in this one.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 111,
+  "occasion": "holidays",
+  "title": "My plans for the year",
+  "text": "[Year]\n\nThis year I want to:\n\n1. Do more [thing]\n2. Do less [thing]\n3. Learn [skill]\n4. See [person] more often\n5. Finally [old plan]\n\nIf I only manage one, let it be number [number]."
+ },
+ {
+  "id": 112,
+  "occasion": "holidays",
+  "title": "Happy Easter",
+  "text": "Dear [name],\n\nHappy Easter! I hope the sun comes out for you, and that the best eggs are hidden where only you will look.\n\nWe are thinking of you all, and hope to see you before the summer.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 113,
+  "occasion": "holidays",
+  "title": "Mother's Day",
+  "text": "Dear Mum,\n\nHappy Mother's Day. As a child I thought you knew everything. Then I thought you knew nothing. Now I ring you up to ask.\n\nThank you for waiting for me to come round.\n\nAll my love,\n[your name]"
+ },
+ {
+  "id": 114,
+  "occasion": "holidays",
+  "title": "Father's Day",
+  "text": "Dear Dad,\n\nHappy Father's Day. You never made a fuss about the things you did for us, so I would like to make a small one now.\n\nThank you. You showed me how it is done.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 115,
+  "occasion": "holidays",
+  "title": "Thanksgiving",
+  "text": "Dear [name],\n\nHappy Thanksgiving! When we go round the table this year, I am going to say your name.\n\nThank you for [reason]. I am grateful for you today, and on the days without pie as well.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 116,
+  "occasion": "holidays",
+  "title": "Happy Hanukkah",
+  "text": "Dear [name],\n\nHappy Hanukkah! I hope these eight nights bring light to your home, good food to your table and everyone you love close by.\n\nSave me a latke if you can. I know how unlikely that is.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 117,
+  "occasion": "holidays",
+  "title": "Eid Mubarak",
+  "text": "Dear [name],\n\nEid Mubarak to you and your family! May the day bring you peace, happiness and a table with room for everyone.\n\nWe are thinking of you, and hope to celebrate together soon.\n\nWarmest wishes,\n[your name]"
+ },
+ {
+  "id": 118,
+  "occasion": "holidays",
+  "title": "Happy Diwali",
+  "text": "Dear [name],\n\nHappy Diwali! May your home be bright, your sweets be plenty, and the year ahead be kind to you and your family.\n\nWe can see your lights from here, and they are beautiful.\n\nWith love,\n[your name]"
+ },
+ {
+  "id": 119,
+  "occasion": "holidays",
+  "title": "Happy holidays from work",
+  "text": "Dear [name],\n\nThank you for working with us this year. It has been a pleasure, and we don't say so often enough.\n\nWe wish you a restful holiday and a very good start to the new year.\n\nKind regards,\n[your name] and everyone at [company]"
+ },
+ {
+  "id": 120,
+  "occasion": "holidays",
+  "title": "Holiday dinner invitation",
+  "text": "Dear [name],\n\nWe are having people over on [date], and it wouldn't be right without you.\n\nCome at [time]. There will be far too much food, and the children have prepared a show, so please be ready to clap.\n\nLet us know if you can make it.\n\nLove,\n[your name]"
+ }
+]

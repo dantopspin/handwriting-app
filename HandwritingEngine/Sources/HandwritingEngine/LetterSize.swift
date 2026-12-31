@@ -9,6 +9,8 @@ struct LetterSize {
     var bottom: ClosedRange<Double>
 
     init?(_ character: Character) {
+        // Accented letters are sized without their marks, when they are built.
+        guard Accents.isPlain(character), !Signs.isSign(character) else { return nil }
         switch character {
         case "t": (height, bottom) = (1.3...1.8, -0.06...0.1)
         case "i": (height, bottom) = (1.3...1.75, -0.06...0.1)
