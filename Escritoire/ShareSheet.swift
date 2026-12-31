@@ -66,11 +66,11 @@ struct ShareSheet: View {
                 }
                 .disabled(files == nil)
             }
+            .scrollContentBackground(.hidden)
+            .background(Brand.Colors.ground)
             .navigationTitle("Save or share")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
+            .toolbar { DoneItem { dismiss() } }
             .sensoryFeedback(.success, trigger: done) { old, new in new.count > old.count }
             .alert(problem?.title ?? "", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }, presenting: problem) { problem in
                 if problem == .notAllowed {

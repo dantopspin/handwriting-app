@@ -23,11 +23,11 @@ struct SettingsView: View {
                     NavigationLink("Credits") { CreditsView() }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Brand.Colors.ground)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
+            .toolbar { DoneItem { dismiss() } }
             .fullScreenCover(isPresented: $isWritingHand) {
                 YourHandView { defaultHand = HandChoice.mine.rawValue }
             }

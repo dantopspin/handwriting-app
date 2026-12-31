@@ -5,29 +5,41 @@ struct HandSheet: View {
     let letter: Letter
     let choose: (HandChoice) -> Void
     @Environment(HandStore.self) private var hands
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isWritingHand = false
 
-    static let height = 480.0
+    /// The user's own hand, or a group of ready ones.
+    private enum Shelf: Hashable {
+        case own
+        case group(HandChoice.Group)
+
+        static let all: [Shelf] = [.own] + HandChoice.Group.allCases.map(Shelf.group)
+        var name: String {
+            switch self {
+            case .own: String(localized: "Your own")
+            case .group(let group): group.rawValue
+            }
+        }
+    }
+
+    private var start: Shelf {
+        HandChoice.Group.allCases.first { $0.hands.contains(letter.hand) }.map(Shelf.group) ?? .own
+    }
 
     var body: some View {
-        ScrollViewReader { scroll in
-            ScrollView {
-                HandGrid(chosen: letter.hand, text: letter.firstWords, ink: letter.ink, choose: choose)
-                .padding(.horizontal, Brand.Space.inset)
-                .padding(.bottom, Brand.Space.inset)
+        let words = letter.firstWords
+        ShelfList(shelves: Shelf.all, name: \.name, items: { shelf in
+            switch shelf {
+            case .own: hands.isReady ? [.mine] : []
+            case .group(let group): group.hands
             }
-            // Always in sight, however long the list is.
-            .safeAreaInset(edge: .top, spacing: 0) {
-                own
-                    .padding(.horizontal, Brand.Space.inset)
-                    .padding(.top, Brand.Space.section)
-                    .padding(.bottom, Brand.Space.item)
-                    .background(Brand.Colors.ground)
-            }
-            .onAppear { scroll.scrollTo(letter.hand, anchor: .center) }
+        }, columns: typeSize.isAccessibilitySize ? 1 : 2, start: (start, letter.hand)) { shelf in
+            if shelf == .own { own }
+        } tile: { hand in
+            HandTile(hand: hand, isOn: hand == letter.hand, text: words, ink: letter.ink) { choose(hand) }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .presentationBackground(Brand.Colors.ground)
+        .panel("Hand") { dismiss() }
         .sensoryFeedback(.selection, trigger: letter.hand)
         .fullScreenCover(isPresented: $isWritingHand) {
             YourHandView { choose(.mine) }
@@ -37,17 +49,24 @@ struct HandSheet: View {
     private var own: some View {
         Button { isWritingHand = true } label: {
             HStack(spacing: Brand.Space.item) {
-                Image(.Icons.hand).foregroundStyle(Brand.Colors.action)
-                Text(hands.isReady ? "Change your letters" : "Write in your own hand").foregroundStyle(Brand.Colors.text)
+                PaperSheet(radius: Brand.Radius.paper)
+                    .overlay { HandLine(text: "a", hand: hands.isReady ? .mine : .easy, ink: letter.ink).padding(Brand.Space.item) }
+                    .frame(width: 48, height: 48)
+                VStack(alignment: .leading, spacing: Brand.Size.ring) {
+                    Text(hands.isReady ? "Change your letters" : "Write in your own hand").brandType(.name).foregroundStyle(Brand.Colors.text)
+                    Text("\(HandStore.basics.count) short phrases, with your finger").brandType(.note).foregroundStyle(Brand.Colors.textQuiet)
+                }
+                .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Brand.Colors.textQuiet)
             }
-            .padding(.horizontal, Brand.Space.inset)
-            .frame(minHeight: Brand.Size.button)
+            .padding(Brand.Space.item)
             .background(Brand.Colors.surface, in: .rect(cornerRadius: Brand.Radius.tile))
             .contentShape(.rect)
         }
-        .buttonStyle(ToolStyle())
+        .accessibilityElement(children: .combine)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.bottom, Brand.Space.pair)
     }
 }
 
@@ -80,8 +99,20 @@ struct HandGrid: View {
     }
 
     private func tile(_ hand: HandChoice) -> some View {
-        let isOn = chosen == hand
-        return Button { choose(hand) } label: {
+        HandTile(hand: hand, isOn: chosen == hand, text: text, ink: ink) { choose(hand) }.id(hand).buttonStyle(ToolStyle())
+    }
+}
+
+/// One handwriting, with a few words written in it.
+struct HandTile: View {
+    let hand: HandChoice
+    let isOn: Bool
+    let text: String
+    let ink: InkColor
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
             VStack(alignment: .leading, spacing: Brand.Space.bind) {
                 HandLine(text: text, hand: hand, ink: ink, color: Brand.Colors.text, alignment: .leading)
                     .frame(height: 34)
@@ -96,8 +127,6 @@ struct HandGrid: View {
             .overlay { if isOn { RoundedRectangle(cornerRadius: Brand.Radius.tile).strokeBorder(Brand.Colors.action, lineWidth: Brand.Size.ring) } }
             .contentShape(.rect)
         }
-        .buttonStyle(ToolStyle())
-        .id(hand)
         .accessibilityLabel(hand.name)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }

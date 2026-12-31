@@ -337,6 +337,7 @@ struct DictationPanel: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(.horizontal)
         .padding(.vertical, Brand.Space.pair)
+        .background { UnevenRoundedRectangle(topLeadingRadius: Brand.Radius.sheet, topTrailingRadius: Brand.Radius.sheet).fill(Brand.Colors.ground).ignoresSafeArea() }
         .sensoryFeedback(.start, trigger: dictation.state == .listening) { _, new in new }
     }
 

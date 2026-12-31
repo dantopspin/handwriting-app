@@ -71,8 +71,9 @@ struct ReadyTextGrid: View {
                     .overlay { content() }
                     .aspectRatio(0.86, contentMode: .fit)
                 Text(name)
-                    .font(.callout.weight(.medium))
-                    .foregroundStyle(Brand.Colors.text)
+                    .brandType(.name)
+                    // With a blank page to choose, it lies on the desk.
+                    .foregroundStyle(blank == nil ? Brand.Colors.text : Brand.Colors.onDesk)
                     .multilineTextAlignment(.leading)
             }
             .contentShape(.rect)
@@ -133,19 +134,14 @@ struct ReadyTextSheet: View {
             }
             .navigationTitle("Ready texts")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { cancel }
+            .toolbar { CancelItem { dismiss() } }
             .navigationDestination(for: Occasion.self) { occasion in
                 ReadyTextGrid(occasion: occasion, hand: hand) { ready in
                     dismiss()
                     choose(ready)
                 }
                 .background(Brand.Colors.ground)
-                .toolbar { cancel }
             }
         }
-    }
-
-    private var cancel: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) { Button("Cancel") { dismiss() } }
     }
 }

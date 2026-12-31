@@ -1,60 +1,44 @@
 import SwiftData
 import SwiftUI
 
-/// The first screen: the latest page on top, what to write for, and everything written before.
+/// The first screen: the latest page on the desk, what to write for, and what was written before.
 struct PagesView: View {
     @Query(sort: \Letter.lastWritten, order: .reverse) private var letters: [Letter]
-    @Environment(\.modelContext) private var context
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("defaultHand") private var defaultHand = ""
     @State private var path = NavigationPath()
     @State private var isSearching = false
     @State private var isShowingSettings = false
     @State private var deleting: Letter?
 
+    private enum Place { case allPages }
+
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
-                    latest
-                    occasions
-                    if letters.count > 1 { rows(Array(letters.dropFirst())) }
+            Group {
+                if isSearching {
+                    SearchView(letters: letters, deleting: $deleting) { show(search: false) }
+                } else {
+                    desk
                 }
-                .padding(.vertical, 12)
             }
-            .screenBackground()
+            .deskBackground()
+            .toolbar(.hidden, for: .navigationBar)
             .navigationTitle("Pages")
             .navigationDestination(for: Letter.self) { LetterView(letter: $0) }
             .navigationDestination(for: Occasion.self) { occasion in
                 ReadyTextGrid(occasion: occasion, hand: hand(for: occasion), blank: { start(occasion) }) { start(occasion, with: $0.text) }
-                    .screenBackground()
+                    .deskBackground()
             }
-            .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    if !letters.isEmpty {
-                        Button("Search", systemImage: "magnifyingglass") { isSearching = true }
-                    }
-                    Button("Settings", systemImage: "slider.horizontal.3") { isShowingSettings = true }
-                }
-            }
-            .safeAreaInset(edge: .bottom) {
-                Button("New page") { start(.everyday) }
-                    .buttonStyle(MainButtonStyle())
-                    .padding(.horizontal)
-                    .padding(.vertical, 8)
-            }
-            .sheet(isPresented: $isSearching) { SearchView(letters: letters) { path.append($0) } }
+            .navigationDestination(for: Place.self) { _ in AllPagesView(letters: letters) }
             .sheet(isPresented: $isShowingSettings) { SettingsView() }
-            .alert("Delete this page?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, presenting: deleting) { letter in
-                Button("Delete page", role: .destructive) {
-                    withAnimation { context.delete(letter) }
-                    try? context.save()
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: { letter in
-                Text("“\(letter.title)” can’t be brought back.")
-            }
+            .asksBeforeDeleting($deleting)
         }
+    }
+
+    private func show(search: Bool) {
+        withAnimation(reduceMotion ? Brand.Motion.reduced : Brand.Motion.change) { isSearching = search }
     }
 
     private func start(_ occasion: Occasion, with text: String = "") {
@@ -63,166 +47,192 @@ struct PagesView: View {
 
     private func hand(for occasion: Occasion) -> HandChoice { HandChoice(rawValue: defaultHand) ?? occasion.hand }
 
+    // MARK: On the desk
+
+    private var desk: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Brand.Space.inset) {
+                header
+                latest
+                occasions
+                if letters.count > 1 { earlier }
+            }
+            .padding(.top, Brand.Space.pair)
+            .padding(.bottom, Brand.Space.group)
+        }
+        // The desk fades out before the clock on top and the button below.
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Brand.Space.pair)
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Brand.Space.inset)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Button("New page") { start(.everyday) }
+                .buttonStyle(MainButtonStyle())
+                .padding(.horizontal, Brand.Space.inset)
+                .padding(.vertical, Brand.Space.pair)
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: Brand.Space.pair) {
+            Text("Pages")
+                .brandType(.display)
+                .foregroundStyle(Brand.Colors.onDesk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .background(alignment: Alignment(horizontal: .leading, vertical: .lastTextBaseline)) {
+                    TitleRules()
+                        .frame(width: 1400)
+                        .alignmentGuide(.lastTextBaseline) { $0[.bottom] }
+                        .offset(x: -300)
+                }
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            if !letters.isEmpty { DeskButton(name: "Search", symbol: "magnifyingglass") { show(search: true) } }
+            DeskButton(name: "Settings", symbol: "gearshape") { isShowingSettings = true }
+        }
+        .padding(.horizontal, Brand.Space.inset)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
     @ViewBuilder private var latest: some View {
         if let letter = letters.first {
-            NavigationLink(value: letter) {
-                VStack(spacing: 18) {
-                    PaperStack(paper: letter.paper)
-                        .overlay {
-                            LetterPreview(letter: letter).padding(1).fadesOut(above: letter.paper)
-                        }
-                        .frame(height: 206)
-                        .padding(.horizontal, 20)
+            Button { path.append(letter) } label: {
+                VStack(spacing: Brand.Space.inset) {
+                    LatestPage(paper: letter.paper) { LetterPreview(letter: letter) }
                     SideBySide {
-                        Text(letter.title).font(.headline).lineLimit(1)
-                        Text("\(letter.occasion.name), \(letter.lastWritten.shortDay)").foregroundStyle(.secondary).font(.callout)
+                        Text(letter.title).brandType(.name).foregroundStyle(Brand.Colors.onDesk).lineLimit(1)
+                        Text("\(letter.occasion.name), \(letter.lastWritten.shortDay)").brandType(.note).foregroundStyle(Brand.Colors.onDeskQuiet)
                     }
                 }
-                .padding(.horizontal)
+                .padding(.horizontal, Brand.Space.inset)
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
-            .contextMenu { deleteButton(letter) }
+            .buttonStyle(ToolStyle())
+            .contextMenu { DeleteButton { deleting = letter } }
         } else {
-            VStack(spacing: 18) {
-                PaperStack()
-                    .overlay { HandLine(text: "Dear you,", hand: .easy, ink: .blueBlack).frame(width: 190, height: 60) }
-                    .frame(height: 206)
-                    .padding(.horizontal, 20)
+            VStack(spacing: Brand.Space.inset) {
+                LatestPage(paper: Occasion.thankYou.paper) {
+                    HandLine(text: "Dear you,", hand: .easy, ink: .blueBlack, alignment: .leading)
+                        .frame(width: 130, height: 44)
+                        .padding(Brand.Space.group)
+                }
+                .accessibilityHidden(true)
                 Text("Your pages will be kept here. Choose what the first one is for.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Brand.Colors.onDesk)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal)
+            .padding(.horizontal, Brand.Space.inset)
         }
     }
 
     private var occasions: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Write for").font(.title3.bold()).padding(.horizontal).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: Brand.Space.item) {
+            DeskHeading("Write for")
             ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 14) {
+                LazyHStack(alignment: .top, spacing: typeSize.isAccessibilitySize ? Brand.Space.section : Brand.Space.item) {
                     ForEach(Occasion.allCases) { occasion in
-                        NavigationLink(value: occasion) { OccasionTile(occasion: occasion) }
-                            .buttonStyle(.plain)
+                        Button { path.append(occasion) } label: {
+                            VStack(spacing: Brand.Space.pair) {
+                                Envelope(occasion: occasion, width: typeSize.isAccessibilitySize ? 150 : 100)
+                                Text(occasion.name).brandType(.name).foregroundStyle(Brand.Colors.onDesk).lineLimit(1).fixedSize()
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(ToolStyle())
                     }
                 }
-                .padding(.horizontal)
-                .padding(.bottom, 6)
+                .padding(.horizontal, Brand.Space.inset)
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private func rows(_ letters: [Letter]) -> some View {
-        LazyVStack(spacing: 0) {
-            ForEach(letters) { letter in
-                NavigationLink(value: letter) { LetterRow(letter: letter) }
-                    .buttonStyle(.plain)
-                    .contextMenu { deleteButton(letter) }
-                if letter.id != letters.last?.id { Divider().padding(.leading, 67) }
+    private var earlier: some View {
+        VStack(alignment: .leading, spacing: Brand.Space.pair) {
+            HStack {
+                DeskHeading("Earlier")
+                Spacer(minLength: 0)
+                Button { path.append(Place.allPages) } label: {
+                    Text("See all")
+                        .foregroundStyle(Brand.Colors.onDesk)
+                        .padding(.horizontal, Brand.Space.inset)
+                        .frame(minHeight: Brand.Size.touch)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(ToolStyle())
+                .accessibilityLabel("See all pages")
             }
+            // The button may reach a little past its line.
+            .padding(.vertical, -Brand.Space.pair)
+            .padding(.bottom, Brand.Space.bind)
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: typeSize.isAccessibilitySize ? Brand.Space.section : Brand.Space.item) {
+                    ForEach(letters.dropFirst().prefix(10)) { letter in
+                        Button { path.append(letter) } label: {
+                            VStack(spacing: Brand.Space.pair) {
+                                PaperSheet(paper: letter.paper, radius: 2)
+                                    .overlay { LetterPreview(letter: letter).fadesOut(above: letter.paper) }
+                                    .frame(width: typeSize.isAccessibilitySize ? 150 : 100, height: typeSize.isAccessibilitySize ? 99 : 66)
+                                Text(letter.title).brandType(.name).foregroundStyle(Brand.Colors.onDesk).lineLimit(1)
+                                    .frame(width: typeSize.isAccessibilitySize ? 280 : 100)
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(ToolStyle())
+                        .contextMenu { DeleteButton { deleting = letter } }
+                    }
+                }
+                .padding(.horizontal, Brand.Space.inset)
+            }
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .background(scheme == .dark ? Color(red: 0.165, green: 0.169, blue: 0.188) : .white, in: .rect(cornerRadius: 22))
-        .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.06), radius: 8, y: 4)
-        .padding(.horizontal)
-    }
-
-    private func deleteButton(_ letter: Letter) -> some View {
-        Button("Delete page", systemImage: "trash", role: .destructive) { deleting = letter }
     }
 }
 
-/// Finds pages by any word in them.
-private struct SearchView: View {
-    let letters: [Letter]
-    let open: (Letter) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var search = ""
-    @State private var isActive = true
-
-    private var found: [Letter] {
-        let term = search.trimmingCharacters(in: .whitespaces)
-        return term.isEmpty ? letters : letters.filter { $0.text.localizedStandardContains(term) }
-    }
+/// The newest page, a little askew, with the pen beside it.
+private struct LatestPage<Writing: View>: View {
+    let paper: Paper
+    @ViewBuilder let writing: Writing
 
     var body: some View {
-        NavigationStack {
-            List(found) { letter in
-                Button {
-                    dismiss()
-                    open(letter)
-                } label: { LetterRow(letter: letter) }
-                    .buttonStyle(.plain)
-                    .listRowInsets(EdgeInsets())
-            }
-            .overlay { if found.isEmpty { ContentUnavailableView.search(text: search) } }
-            .navigationTitle("Search")
-            .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $search, isPresented: $isActive, placement: .navigationBarDrawer(displayMode: .always), prompt: "Any word on a page")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
+        ZStack {
+            PaperSheet(paper: Paper.named("blush")?.plain ?? .blank)
+                .frame(width: 172, height: 206)
+                .rotationEffect(.degrees(8))
+                .offset(x: 34, y: -2)
+            PaperSheet(paper: paper)
+                .overlay(alignment: .topLeading) { writing.padding(1).fadesOut(above: paper) }
+                .frame(width: 196, height: 234)
+                .compositingGroup()
+                .brandDepth(.lifted)
+                .rotationEffect(.degrees(-4))
+                .offset(x: -10)
+            DeskPen(width: 20)
+                .rotationEffect(.degrees(13))
+                .offset(x: 112, y: 8)
         }
+        .frame(maxWidth: .infinity)
+        .frame(height: 242)
     }
 }
 
-private struct OccasionTile: View {
-    let occasion: Occasion
+private struct DeskHeading: View {
+    let name: LocalizedStringKey
+    init(_ name: LocalizedStringKey) { self.name = name }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ZStack {
-                PaperSheet(paper: occasion.paper.plain).padding(.horizontal, 8).offset(y: 8)
-                PaperSheet(paper: occasion.paper.plain).padding(.horizontal, 4).offset(y: 4)
-                PaperSheet(paper: occasion.paper)
-                HandLine(text: occasion.sample, hand: occasion.hand, pen: occasion.pen, ink: occasion.ink)
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 24)
-            }
-            .frame(width: 112, height: 82)
-            .padding(.bottom, 8)
-            Text(occasion.name).font(.callout.weight(.medium)).lineLimit(1).fixedSize()
-        }
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-private struct LetterRow: View {
-    let letter: Letter
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        HStack(spacing: 14) {
-            PaperSheet(paper: letter.paper, radius: 2)
-                .overlay { LetterPreview(letter: letter) }
-                .frame(width: 37, height: 46)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(letter.title).fontWeight(.medium).lineLimit(1)
-                Text(letter.occasion.name).font(.callout).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            if !typeSize.isAccessibilitySize {
-                Text(letter.lastWritten.shortDay).font(.callout).foregroundStyle(.secondary)
-            }
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 13)
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-extension Date {
-    /// "today", a weekday in the last week, or a short date.
-    var shortDay: String {
-        let calendar = Calendar.current
-        if calendar.isDateInToday(self) { return String(localized: "today") }
-        let days = calendar.dateComponents([.day], from: self, to: .now).day ?? 0
-        return days < 6 ? formatted(.dateTime.weekday(.abbreviated)) : formatted(.dateTime.day().month(.abbreviated))
+        Text(name)
+            .brandType(.label)
+            .foregroundStyle(Brand.Colors.onDesk)
+            .padding(.horizontal, Brand.Space.inset)
+            .accessibilityAddTraits(.isHeader)
     }
 }

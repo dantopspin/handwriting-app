@@ -29,9 +29,7 @@ struct PhotoReader: View {
             .screenBackground()
             .navigationTitle("Photo of a page")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Close", systemImage: "xmark") { dismiss() } }
-            }
+            .toolbar { CancelItem { dismiss() } }
         }
         .fullScreenCover(isPresented: $isScanning) {
             PageCamera { images in

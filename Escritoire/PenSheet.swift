@@ -4,13 +4,13 @@ import SwiftUI
 struct PenSheet: View {
     @Bindable var letter: Letter
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 22) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : 4),
-                          spacing: 16) {
+            VStack(spacing: Brand.Space.group) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Brand.Space.item, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : 4),
+                          spacing: Brand.Space.inset) {
                     ForEach(PenKind.allCases) { pen in penButton(pen) }
                 }
                 HStack {
@@ -19,21 +19,28 @@ struct PenSheet: View {
                         if ink != InkColor.allCases.last { Spacer(minLength: 0) }
                     }
                 }
-                VStack(spacing: 4) {
+                VStack(spacing: Brand.Space.bind) {
                     SideBySide {
-                        Text("Neatness")
-                        Text(neatnessName).foregroundStyle(.secondary)
+                        Text("Neatness").brandType(.name).foregroundStyle(Brand.Colors.text)
+                        Text(neatnessName).foregroundStyle(Brand.Colors.textQuiet)
                     }
-                    Slider(value: $letter.neatness, in: 0...1, step: 0.1) { Text("Neatness") }
-                        .accessibilityValue(neatnessName)
+                    Slider(value: $letter.neatness, in: 0...1, step: 0.1)
+                }
+                // The slider itself would read out a long number.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Neatness")
+                .accessibilityValue(neatnessName)
+                .accessibilityAdjustableAction { direction in
+                    let step = direction == .increment ? 0.2 : -0.2
+                    letter.neatness = min(1, max(0, ((letter.neatness + step) * 10).rounded() / 10))
                 }
             }
-            .padding(.horizontal)
-            .padding(.top, 28)
-            .padding(.bottom)
+            .padding(.horizontal, Brand.Space.inset)
+            .padding(.top, Brand.Space.pair)
+            .padding(.bottom, Brand.Space.inset)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .presentationBackground(scheme == .dark ? Color(red: 0.137, green: 0.141, blue: 0.157) : Color(white: 0.98))
+        .panel("Pen", detent: .custom(Panel.Short.self)) { dismiss() }
         .sensoryFeedback(.selection, trigger: letter.pen)
         .sensoryFeedback(.selection, trigger: letter.ink)
     }
@@ -53,14 +60,14 @@ struct PenSheet: View {
         } label: {
             VStack(spacing: 9) {
                 Color.clear
-                    .frame(height: 180)
+                    .frame(height: 160)
                     .overlay(alignment: .top) {
                         PenDrawing(kind: pen).frame(width: 48, height: 190).offset(y: isOn ? 14 : 48)
                     }
                     .clipShape(.rect(cornerRadius: 20))
                     .well(radius: 20)
                 Text(pen.name)
-                    .font(.callout.weight(isOn ? .semibold : .regular))
+                    .font(.system(.callout, design: .serif, weight: isOn ? .semibold : .regular))
                     .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -73,12 +80,13 @@ struct PenSheet: View {
 
     private func inkButton(_ ink: InkColor) -> some View {
         Button { letter.ink = ink } label: {
+            // On paper, where every ink can be told from the others.
             Circle()
-                .fill(Material3D.gradient(ink.lit, ink.color))
-                .overlay { Circle().strokeBorder(.white.opacity(0.3), lineWidth: 0.5) }
-                .shadow(color: .black.opacity(0.3), radius: 1.5, y: 1)
+                .fill(Material3D.gradient(Color(hex: 0xFFFDF6), Color(hex: 0xF4ECDA)))
+                .brandDepth(.rest)
+                .overlay { HandLine(text: "a", hand: .easy, ink: ink).frame(width: 20, height: 20) }
                 .padding(5)
-                .overlay { if letter.ink == ink { Circle().strokeBorder(.tint, lineWidth: 2.5) } }
+                .overlay { if letter.ink == ink { Circle().strokeBorder(Brand.Colors.action, lineWidth: Brand.Size.ring) } }
                 .frame(width: 44, height: 44)
                 .contentShape(.circle)
         }

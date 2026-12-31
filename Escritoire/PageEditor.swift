@@ -105,7 +105,8 @@ struct PageEditor: View {
             }
             if parts.count == 1, parts[0].isText, parts[0].text.isEmpty {
                 Text(letter.occasion.prompt)
-                    .foregroundStyle(letter.ink.color.opacity(0.55))
+                    // Paper stays light in Dark Mode, so this is the quiet text colour for light surfaces.
+                    .foregroundStyle(Color(hex: 0x5A5B63))
                     .padding(.horizontal, 25)
                     .padding(.vertical, 28)
                     .allowsHitTesting(false)
@@ -139,6 +140,9 @@ struct PageEditor: View {
             if let text, let said, let index = parts.firstIndex(where: { $0.id == said.id }) {
                 parts[index].text = Dictation.joined(said.before, text, said.after)
             }
+        }
+        .toolbar {
+            if focus != nil || formula != nil || cell != nil { DoneItem(action: closeKeyboard) }
         }
         .onDisappear { reading?.cancel(); dictation?.stop() }
         .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: TextImport.types) { result in
@@ -180,7 +184,8 @@ struct PageEditor: View {
                     }
                     .padding(.horizontal, Brand.Space.group)
                     .frame(minHeight: Brand.Size.touch)
-                    .contentShape(.rect)
+                    .background { Capsule().fill(Brand.Colors.surface).brandDepth(.control) }
+                    .contentShape(.capsule)
                 }
                 .buttonStyle(ToolStyle())
             }
@@ -218,10 +223,14 @@ struct PageEditor: View {
         }
     }
 
-    private func write() {
+    private func closeKeyboard() {
         focus = nil
         formula = nil
         cell = nil
+    }
+
+    private func write() {
+        closeKeyboard()
         letter.parts = parts
         finish()
     }
@@ -415,33 +424,38 @@ private struct AddSheet: View {
     enum Choice { case content(PagePart.Content), dictation, photo, file, readyText }
 
     let add: (Choice) -> Void
-    @State private var height = 220.0
+    @Environment(\.dismiss) private var dismiss
+    @State private var height = 330.0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Brand.Space.inset) {
-            Text("Add to the page").brandType(.heading).foregroundStyle(Brand.Colors.text).accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) {
-                row("Dictate", .Icons.mic) { add(.dictation) }
-                line
-                row("Photo of a page", .Icons.camera) { add(.photo) }
-                line
-                row("PDF or Word file", .Icons.document) { add(.file) }
-                line
-                row("Formula", .Icons.formula) { add(.content(.formula(MathLine()))) }
-                line
-                row("Table", .Icons.table) { add(.content(.table(TableField.new))) }
-                line
-                row("Ready text", .Icons.envelope) { add(.readyText) }
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 0) {
+                    row("Dictate", .Icons.mic) { add(.dictation) }
+                    line
+                    row("Photo of a page", .Icons.camera) { add(.photo) }
+                    line
+                    row("PDF or Word file", .Icons.document) { add(.file) }
+                    line
+                    row("Formula", .Icons.formula) { add(.content(.formula(MathLine()))) }
+                    line
+                    row("Table", .Icons.table) { add(.content(.table(TableField.new))) }
+                    line
+                    row("Ready text", .Icons.envelope) { add(.readyText) }
+                }
+                .background(Brand.Colors.surface, in: .rect(cornerRadius: Brand.Radius.card))
+                .padding(.horizontal, Brand.Space.inset)
+                .padding(.vertical, Brand.Space.pair)
+                .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
             }
-            .background(Brand.Colors.surface, in: .rect(cornerRadius: Brand.Radius.card))
+            .scrollBounceBehavior(.basedOnSize)
+            .background(Brand.Colors.ground)
+            .navigationTitle("Add to the page")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { CancelItem { dismiss() } }
         }
-        .padding(.horizontal, Brand.Space.inset)
-        .padding(.top, Brand.Space.section)
-        .padding(.bottom, Brand.Space.inset)
-        .fixedSize(horizontal: false, vertical: true)
-        .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(height)])
+        // The rows and the bar above them.
+        .presentationDetents([.height(height + 76)])
         .presentationDragIndicator(.visible)
         .presentationBackground(Brand.Colors.ground)
     }

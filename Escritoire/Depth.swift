@@ -83,8 +83,8 @@ extension View {
             GeometryReader { area in
                 VStack(spacing: 0) {
                     Color.black
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Brand.Space.group)
-                    Color.clear.frame(height: area.size.width * paper.edge / 1000 + Brand.Space.pair)
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: min(Brand.Space.group, area.size.height * 0.25))
+                    Color.clear.frame(height: area.size.width * paper.edge / 1000 + min(Brand.Space.pair, area.size.height * 0.06))
                 }
             }
         }
@@ -148,11 +148,11 @@ struct MainButtonStyle: ButtonStyle {
         let dark = scheme == .dark
         let top = dark ? Color(red: 0.702, green: 0.788, blue: 0.973) : Color(red: 0.161, green: 0.294, blue: 0.565)
         configuration.label
-            .font(.headline)
+            .font(Brand.Text.label.font)
             .multilineTextAlignment(.center)
             .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-            .foregroundStyle(!isEnabled ? AnyShapeStyle(.secondary) : AnyShapeStyle(dark ? InkColor.blueBlack.color : .white))
-            .padding(.vertical, 15)
+            .foregroundStyle(!isEnabled ? AnyShapeStyle(Brand.Colors.textQuiet) : AnyShapeStyle(dark ? InkColor.blueBlack.color : .white))
+            .padding(.vertical, Brand.Space.item)
             .padding(.horizontal, 20)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background {
@@ -160,7 +160,7 @@ struct MainButtonStyle: ButtonStyle {
                     Capsule().fill(Material3D.gradient(top, .accentColor).shadow(.inner(color: .white.opacity(0.3), radius: 0.5, y: 0.5)))
                         .shadow(color: .black.opacity(dark ? 0.35 : 0.18), radius: 5, y: 4)
                 } else {
-                    Capsule().fill(Color(.tertiarySystemFill))
+                    Capsule().fill(Brand.Colors.surface.opacity(0.6))
                 }
             }
             .brightness(configuration.isPressed ? -0.06 : 0)

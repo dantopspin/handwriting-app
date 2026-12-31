@@ -50,19 +50,17 @@ struct LetterView: View {
         Group {
             if isEditing { PageEditor(letter: letter, prepare: { prepare() }, name: { typedTitle = $0 }, finish: finishTyping) } else { page }
         }
-        .screenBackground()
+        .deskBackground()
         .navigationTitle(!letter.hasText ? "New page" : isEditing ? typedTitle ?? letter.title : letter.title)
         .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom) { if !isEditing && !isChoosingPen && !isChoosingHand && !isChoosingPaper { bar } }
+        .safeAreaInset(edge: .bottom) { if !isEditing && !isChoosing { bar } }
         .sensoryFeedback(.selection, trigger: selection) { _, new in new != nil }
         .toolbar {
             if !isEditing {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Save or share", systemImage: "square.and.arrow.up") {
+                    Button("Save or share", systemImage: "paperplane") {
                         selection = nil
-                        isChoosingPen = false
-                        isChoosingHand = false
-                        isChoosingPaper = false
+                        closePanels()
                         isSharing = true
                     }
                     .disabled(drawing == nil || isChecking && !isCheckingBehind)
@@ -72,24 +70,9 @@ struct LetterView: View {
         .sheet(isPresented: $isSharing) {
             if let drawing { ShareSheet(title: letter.title, drawing: drawing, ink: letter.ink, paper: letter.paper) }
         }
-        .sheet(isPresented: $isChoosingPen) {
-            PenSheet(letter: letter)
-                .presentationDetents([.height(450), .large])
-                .presentationBackgroundInteraction(.enabled(upThrough: .height(450)))
-                .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $isChoosingHand) {
-            HandSheet(letter: letter, choose: choose)
-                .presentationDetents([.height(HandSheet.height), .large])
-                .presentationBackgroundInteraction(.enabled(upThrough: .height(HandSheet.height)))
-                .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $isChoosingPaper) {
-            PapersSheet(letter: letter, choose: choose)
-                .presentationDetents([.height(PapersSheet.height), .large])
-                .presentationBackgroundInteraction(.enabled(upThrough: .height(PapersSheet.height)))
-                .presentationDragIndicator(.visible)
-        }
+        .sheet(isPresented: $isChoosingPen) { PenSheet(letter: letter) }
+        .sheet(isPresented: $isChoosingHand) { HandSheet(letter: letter, choose: choose) }
+        .sheet(isPresented: $isChoosingPaper) { PapersSheet(letter: letter, choose: choose) }
         .onAppear {
             guard drawing == nil, !isEditing else { return }
             // A ready text is not written yet.
@@ -164,14 +147,14 @@ struct LetterView: View {
                 if !hasMarked, drawing != nil, started == nil, !isChecking {
                     Text("Tap a word to highlight, underline or make it bold.")
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Brand.Colors.onDeskQuiet)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .padding(.horizontal)
             .padding(.vertical, 12)
             // Leaves the page readable above a sheet.
-            .padding(.bottom, isChoosingPen ? 420 : isChoosingHand ? HandSheet.height - 30 : isChoosingPaper ? PapersSheet.height - 30 : 0)
+            .padding(.bottom, isChoosing ? Panel.height - 30 : 0)
         }
     }
 
@@ -205,7 +188,7 @@ struct LetterView: View {
             }
         }
         .font(.callout)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Brand.Colors.onDeskQuiet)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -221,6 +204,14 @@ struct LetterView: View {
         .padding(.vertical, Brand.Space.pair)
         .animation(reduceMotion ? Brand.Motion.reduced : Brand.Motion.change, value: selection == nil)
         .animation(reduceMotion ? Brand.Motion.reduced : Brand.Motion.change, value: letter.markData)
+    }
+
+    private var isChoosing: Bool { isChoosingPen || isChoosingHand || isChoosingPaper }
+
+    private func closePanels() {
+        isChoosingPen = false
+        isChoosingHand = false
+        isChoosingPaper = false
     }
 
     private var tools: some View {
@@ -261,9 +252,7 @@ struct LetterView: View {
         // A tap while the page is being written only shows the finished page.
         guard started == nil else { started = nil; return }
         guard let drawing, !isChecking else { return }
-        isChoosingPen = false
-        isChoosingHand = false
-        isChoosingPaper = false
+        closePanels()
         let word = WordSelection.word(at: point, in: drawing.boxes, scale: scale)
         selection = word.map { $0...$0 }
     }

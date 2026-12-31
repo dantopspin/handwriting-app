@@ -25,9 +25,7 @@ struct YourHandView: View {
             .navigationTitle("Your hand")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
-                }
+                if isFinished { DoneItem { dismiss() } } else { CancelItem { dismiss() } }
             }
         }
         .onAppear {
@@ -57,7 +55,7 @@ struct YourHandView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text("Write “\(current)”").font(.title.bold()).lineLimit(2).minimumScaleFactor(0.7)
+            Text("Write “\(current)”").brandType(.title).lineLimit(2).minimumScaleFactor(0.7)
             Text("One letter in each box, not joined up.").foregroundStyle(.secondary)
             ProgressView(value: Double(doneCount), total: Double(phrases.count)) {
                 Text("\(doneCount) of \(phrases.count) written").font(.callout).monospacedDigit().foregroundStyle(.secondary)
@@ -158,7 +156,7 @@ struct YourHandView: View {
                     .frame(height: 180)
                     .padding(.horizontal, 10)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Your handwriting is ready").font(.title2.bold())
+                    Text("Your handwriting is ready").brandType(.heading)
                     Text(hands.hasExtras ? "Tap below to change any of your words."
                          : "Capitals and numbers you haven’t written yet are borrowed from a built-in handwriting.")
                         .foregroundStyle(.secondary)

@@ -201,9 +201,6 @@ nonisolated enum InkColor: String, Codable, CaseIterable, Identifiable, Sendable
         case .sepia: Color(red: 0.353, green: 0.227, blue: 0.118)
         }
     }
-
-    /// The upper edge of the ink's dot in the picker, where light falls.
-    var lit: Color { color.mix(with: .white, by: 0.18) }
 }
 
 nonisolated extension Highlighter {
@@ -264,9 +261,9 @@ nonisolated enum HandChoice: String, Codable, CaseIterable, Identifiable, Sendab
 
     /// The built-in hands, as the user looks for them.
     enum Group: String, CaseIterable, Identifiable {
+        case clear = "Clear and friendly"
         case flowing = "Flowing"
         case quick = "Quick and everyday"
-        case clear = "Clear and friendly"
 
         var id: Self { self }
 
