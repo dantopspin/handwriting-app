@@ -1,0 +1,145 @@
+# Version 1 scope (drafted 31 Dec 2026, waiting for the user's yes)
+
+Counts beside Penhand: COMPARISON.md (keep it current).
+
+Drawings: version1-screens-light.png, version1-screens-dark.png, and the "Version 1" page of the canvas.
+**Changed 31 Dec 2026: no rush, one launch, only when it is better than Penhand (user's decision).**
+This replaces "After launch" below for joined-up writing, Russian, Korean and Japanese. Proposed, not locked:
+- 8 occasions (adds Birthday and Holidays), 48 ready texts, 12 hands plus your own, 24 papers, 4 pens, 6 inks, 5 page
+  sizes, 5 desks. English, Spanish, French, German, Italian, Portuguese, Russian, Korean, Japanese. Joined-up writing
+- Order: joined-up writing and accents first (hardest, could change the pen), then collecting Russian and Korean, then
+  Japanese, while the screens are built. Then private testing, then a blind test against Penhand, then launch
+- Anything that fails its quality check is improved or left out, never shipped weak
+- New handwriting needs the writer's written permission
+
+**Design tokens (LOCKED by the user, 31 Dec 2026):** design/tokens.json is the one source; HandTest/Escritoire/Tokens.swift
+is made from it. Seven spaces, all multiples of 4, named by relationship: bind 4, pair 8, item 12, inset 16, group 24, section 32,
+scene 48. New code uses these names, never loose numbers. Name and logo have empty slots.
+
+Newer: user-flow.png and new-look.png ("Flow and new look" page of the canvas). The user rated the earlier look 5 of 10;
+this one waits for their view. If they like it, it replaces the looks above and adds to the list below:
+- Desk as the home screen, stationery for each occasion with a matching envelope, the pen writing full screen
+- "Send the pen writing it": a short video of the letter being written
+- First run: occasion, stationery, words, pen. Own handwriting is offered after the first letter, not before
+- User's view of this look: "much better", with more of a typography feel asked for. No tick lists anywhere: the user found them cheap and off-brand, so
+  points are shown as small stationery objects (card, envelope, sheets, desk, seal). Added (brand-details.png): 21 icons
+  with thick and thin pen strokes, New York (Apple's own serif) for titles, buttons and names, writing lines behind big
+  titles, one pen flourish, and a hand-drawn "&" as our mark (stamp, wax seal, settings). No name needed for it.
+  Reading text and list rows stay in Apple's normal font
+- Wood and cloth are drawn once and kept as still pictures, so they cost nothing while scrolling
+
+Once locked, nothing is added before launch. New ideas go to "After launch".
+
+## Already built
+Pages, writing with the pen, spelling check, your own hand, pens and inks, neatness, search, basic settings and
+credits, save to Photos, share as image or PDF, print, copy, ink only.
+
+## Still to build, in this order
+| | Screen | What it does |
+|---|---|---|
+| 1 | Hand | 12 handwritings, each shown with the letter's own first words. Adjust: neatness, size, slant |
+| 2 | Paper | 24 papers drawn by the app: 7 plain, 5 lined, 4 grids, 8 cards |
+| 3 | Page | Five labelled tools: Text, Hand, Paper, Pen, Rewrite |
+| 4 | Starting texts | 5 for each of the 6 occasions, 30 in all, shown in real handwriting |
+| 5 | Pro | Yearly, monthly, lifetime on one still screen. Close button there from the start |
+| 6 | Free version | Small "Written with [app name]" on the page. Sharing a picture is free with that mark; removing it, PDF, print, ink only and desk picture open Pro |
+| 7 | First run | Choose an occasion, see your words written, offer your own hand. No prices here |
+| 8 | On a desk | 5 surfaces drawn by the app. Dropped first if time runs short |
+| 9 | Settings | Pro, restore, your handwriting, default hand, help, privacy, terms, credits |
+
+## Prices (same as Penhand)
+$19.99 a year, $3.99 a month (first month $2.99), $39.99 once. Free: write everything, share a picture with the mark. Pro: no mark, PDF, print, ink only, desk picture.
+The app shows only the price the App Store returns.
+
+## Why 12 hands and not 24
+All 58 free handwritings were drawn side by side: only about a dozen look clearly different. Readable on 3 of 3 test
+letters: Easy, Upright, Quick, Slender, Flowing, Tidy, Small, Narrow. Need small fixes first: Round (capital I),
+Wide, Bookish, Lively (a word now and then). A hand that still fails is left out.
+
+## Speed limits every screen must pass, on the user's iPhone
+- A tap shows a reaction at once (within 0.1 s). A screen opens complete: no buttons arriving later.
+- No button ever waits for the pen. The user can always go on.
+- Lists scroll without visible stutter: small ready-made pictures, no blur or live shadows on moving rows.
+- The pen starts within 1 s. Nothing runs when the user does nothing. No warm phone after 10 minutes.
+- Download under 25 MB. Papers and desks are drawn by code, not stored as pictures.
+
+## After launch
+Russian and other alphabets, iCloud, more hands, more papers, a card for each name.
+
+## In 1.0 by the user's decision (LOCKED, 31 Dec 2026)
+- **Highlighter, bold, underline**, drawn by the pen, not as straight computer lines.
+- **Maths and tables:** fractions, powers, roots, symbols, hand-ruled tables. The hands have + - = / < > ( ) [ ] { } ^ % |.
+  Missing in all eight: x and division signs, plus-minus, not-equal, less/greater-or-equal, root, sum, integral, pi and Greek letters, degree, arrows.
+  These have to be written by hand (by the user, or a writer with written permission) or drawn by us in each hand's style.
+- **Import and dictation:** PDF, Word, photo of a page, dictation. PowerPoint: proposed to leave out, not decided.
+- **iPad**, tested on the user's own iPad: its own layouts, both orientations, Apple Pencil for "your own handwriting".
+  Today the app is iPhone only and portrait only; the writing pad already reads every pen point.
+- Proposed with these, not decided: a pencil as the fifth pen.
+- Order still holds: draw, get a yes, then build.
+
+## Still open
+App name, icon, and the App Store and trademark check of the name.
+
+**Joined-up writing test (31 Dec 2026): works.** Letters of a word are tied into one pen line; dots and bars come last. 12 hands, one letter, 3 versions each (1,944 words): 17 words still misread after rewriting, against 9 with separate letters. Eight hands join well (easy, upright, quick, slender, flowing, tidy, narrow, lively: 1 misread word of 1,296); small, round, wide and bookish need more work or stay unjoined. By eye, lively is not good enough either ("brave" looks like "braie") although the reader accepts it, and pairs like "ak", "lk" and "pe" are still tight in several hands. 
+
+**Tight pairs fixed (31 Dec 2026):** the pen lifts before tall stems ("k", "h"), a tail and the next upstroke are one stroke, and a word still misread after three joined tries is written with separate letters. Same check: 12 misread of 1,944. The eight launch candidates (flowing, easy, tidy, upright, quick, slender, narrow, small): 3 of 1,296, against 5 with separate letters. Lively, round, wide and bookish are left out for now. Still open: flowing's open "b" looks like "f" in "been"; upright's "birthday!" is misread by the checker.
+Off by default in the engine (`PageStyle.isJoined`). Not yet tried on the iPhone, with accents, or with the user's own hand.
+
+## Goal (user, 31 Dec 2026): earn more than $12k in the first 3 months
+Known: $12k, zero ads, 15% Apple fee. Unclear: before or after the fee, and which app and dates (App Store lists Penhand iOS as released 10 Dec 2026).
+
+**Proposed, not agreed yet**
+- Aim for $15k before Apple's fee: above $12k even if that figure is after the fee ($14.1k before).
+- Rough need, from RevenueCat 2026 medians per download after 60 days: about 39,000 downloads at $0.38 (free app with upgrades), about 4,900 at $3.09 (pay first).
+- Germany first beside English: Conwrite has 1,729 ratings in Germany against 24 in the US; Writely 57 against 1. Ratings show use, not revenue.
+- Homework and notes as a use beside letters. Launch so that the 3 months include Mother's Day (9 May 2027).
+
+**Licence check of the pasted repositories**
+- kamalmostafa/hershey-fonts: code is GPLv2+, not permissive: do not use the code. apshu/HersheyFonts: MIT.
+- mirodn/hangul-writer: MIT, code and Hangul data. dailenson/SDT: code MIT, terms of its datasets and weights not confirmed.
+- Hilokal: code MIT, data and weights CC BY-SA 4.0 (do not ship).
+- cyrillic-stroke-font-for-inkscape: no licence, derived from the MADE Likes Script font: do not use.
+
+**Pricing (LOCKED by the user, 31 Dec 2026): match Penhand.** All writing is free with a watermark; Pro removes it. One agreed difference: free users can also share a picture with the watermark, so sent letters advertise the app. Prices as above. So plan for the free-app figure: about 39,000 downloads for $15k, or about 440 a day over 90 days.
+
+**Languages tested (31 Dec 2026): English, German, French, Spanish, Italian, Portuguese.** One letter each in the eight launch hands (saved in HandTest/Hands): 6 words misread of 1,816. Accented letters are built from the hand's own letter and mark, so È, À, Ô, œ, ç and « » now exist in every hand. The checker reads the accent itself in 517 of 568 accented words; 28 of the 51 it missed are capitals (Ä, Ö, Á, Ê) and œ, which look right by eye. The spelling check now knows the six languages. Still open: a native reader for each language (above all the German ß), iPhone test, speed with the longer check. Russian, Korean and Japanese wait.
+
+**New features drawn (approved by the user, 31 Dec 2026):** new-features-iphone-light/dark.png, new-features-ipad-light/dark.png and the canvas page "New in 1.0". 9 iPhone and 8 iPad screens.
+- One "Add" button (dictate, photo of a page, PDF or Word file, formula, table, ready text) replaces "Ready texts". No new button on the written page
+- Choosing words on the page swaps the toolbar for Highlight, Underline, Bold, Rewrite. Highlighter colours, approved and in the tokens: sun FFE264, mint B5E8B8, rose FFBFCB, sky B4DAFA
+- iPad sideways: typing on the left, written page always in view. Upright: choices sit in a strip under the page
+- In the drawings the signs ±, ×, √ and the fraction bar are drawn by us; everything else is the hand Easy
+- Found: the "4" of Tidy and Slender looks like a "y". Fix before launch
+
+**Pen engine, 31 Dec 2026:** marks, formulas and tables are built and tested in all eight hands; no app screens yet.
+- Pages are made of blocks: text, formula, table. Marks point at words by their position.
+- Formulas are typed on one line ("(1/2 + 3)/√x") or built from parts. Long ones continue before "=", then shrink.
+- Tables write a little smaller when that saves lines, and always fit the page. Long tables are cut after 14 lines.
+- Formulas are not checked by the reader; words beside a sign such as "4x − 6" are not judged either.
+- When the app screens are built: draw `Page.highlights` under the ink, use `PlacedStroke.weight`, skip `PlacedStroke.noWord` when words are chosen, and keep `Page.blocks` on one sheet in PDFs.
+- Redrawn numbers: "4" in Tidy and Slender, "8" in Small. The recorded ones are in HandTest/Hands/originals.
+- Clear letters, 31 Dec 2026: 73 letters, numbers and signs in each of all eight hands checked by eye; 36 changed. HandTest/Hands/redraw.py makes the changes, the recorded ones are in Hands/originals/letters.json. The app's Easy, Quick and Upright are updated.
+- Marks in the app, 31 Dec 2026: tap a word, drag the handles, then Highlight, Underline, Bold or Rewrite. Saved with the page, kept on their words when the text changes, and in pictures, PDFs and ink only. The bar is new; the wood desk and the rest of the new look are not built yet. Tested in the iPhone simulator only.
+- The reader on iOS is stricter than on the Mac, so check handwriting in the simulator too. It found an "n" that read as "m" in Narrow and Slender; fixed there and in Small (39 letters changed in all).
+- Still to look at: joined "va" can read as "vu" in Slender and Tidy.
+- Maths and tables in the app, 31 Dec 2026: "Add" beside "Write it" offers Formula and Table; the other rows of the drawing come with their features. Added to the drawn maths keys: y, and a row with ABC, back, next and delete. Up to 6 columns and 40 rows typed. Autocorrect is off in cells ("Wed" became "We'd"). CellField.swift hands the keyboard straight to the next cell, because SwiftUI's own field lost letters. Tested in the iPhone simulator only, light and dark, with picture and PDF.
+- Eight hands in the app, 31 Dec 2026: HandSheet.swift, as drawn, without the "Adjust" tab (size and slant come later; neatness is in the Pen sheet). Reading test in the iPhone simulator, 8 hands, English, German and French, 2 versions each: 18 of 1,248 words flagged (Slender 7, Small 6, Easy 2, Flowing 2, Tidy 1; Upright, Quick, Narrow 0). Then fixed: Slender "y", "I", "J", Small "m", "i", Flowing "I" (45 letters changed in all). Slender, Small and Flowing now have 0 of 468 flagged.
+- Import and dictation in the app, 31 Dec 2026: TextImport.swift, PhotoReader.swift, Dictation.swift. Limits: one import keeps the first 1,500 words; bold, underline and highlight in a Word file are not carried over; numbered Word lists become "-" lists; no PowerPoint. Speech stays on the iPhone when it can, otherwise Apple's service does it.
+- Long pages: the pen no longer waits for the spelling check beyond 0.6 seconds. The check goes on behind it and unclear words are written again at the end.
+- Not tested yet: camera, real microphone, US English dictation (its speech model does not load in the simulator), French, Spanish, Italian and Portuguese dictation. All need the iPhone.
+
+**Fonts turned into pen strokes (test, 31 Dec 2026): works.** font-test/trace.swift finds the middle line of each letter
+and the order a pen would draw it. All 134 characters came out of all three fonts. Reading test in the iPhone simulator,
+English, German and French, 2 versions each, 156 words per hand: Caveat 0 flagged, Cedarville Cursive 2, Homemade Apple 16
+("r" reads as "n" or "x", "I" as "It"). Cursive hands use the font's own spacing so letters touch; that needs the engine change in
+font-test/engine-own-spacing.patch (59 of 59 engine tests pass in a copy). Not in the app yet. To do: the "D" of
+Cedarville is open at the top, "r" and "I" of Homemade Apple, signs and accents by eye, writing animation in the app.
+
+**65 fonts converted (31 Dec 2026).** Sheet: handwriting-sheet.png; fonts, licences, hands and scores: font-test/.
+My sorting: 42 good, 16 worth repairing, 7 left out. Mac reading test, English, German, French, 78 words, one version each.
+Waiting for the user's choice; nothing is in the app. Before any goes in: iPhone reading test, all signs and accents by
+eye, writing animation, our own names. Known: Shadows Into Light "!" joins the y, Cedarville "D" open at the top, Neucha has no
+ì ò ã õ, Covered By Your Grace no %.
+- 50 hands in the app, 31 Dec 2026: 42 made from open fonts (HandTest/HandFonts: fonts, licences, trace.swift, make.py with the hand repairs), under our own names, with credits and both licences in Settings > Credits. Groups: Flowing, Quick and everyday, Clear and friendly. All signs, accents, digits, maths and tables checked in every one (62 engine tests pass; letter maps, digits and one formula looked at by eye). iPhone simulator reading test, 6 languages, 2 pages each: 121 of 11,676 words misread (1.0%); 19 hands had none, Recess (21) and Meadow (16) had the most.
+- Ready texts in the app, 31 Dec 2026: an occasion opens a grid (blank page first), as in the approved drawing; also "Ready text" on the Add sheet. Texts are in Escritoire/ReadyTexts.json, made from ready-texts.md. Words in [brackets] are blanks: the first is selected, "Next blank" goes on, and "Write it" asks about open ones (fill in, or leave dots). Not drawn before: "Next blank", that question, and the paper, ink, pen and hand of Birthday (warm cream, blue gel, Journal) and Holidays (pale green, bottle green, Academy). English only; the other five languages still need texts and native readers.
+- Papers (31 Dec 2026): 139 = 24 approved earlier + 115 patterns, all approved. Screen approved (paper-screen-*.jpg, source in papers/) and built for iPhone; the iPad layout waits: a sheet over the letter, papers that suit the occasion first, one row of 12 group names to jump with, three across. iPad: beside the page, or in a row under it. Pattern Monster's MIT notice is in the credits. Papers are in Escritoire/Papers.json, made by papers/make_app.py. Pattern shading is mixed into solid colours, because PDFs drop see-through gradients.
