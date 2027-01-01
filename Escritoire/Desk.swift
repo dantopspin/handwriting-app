@@ -261,19 +261,3 @@ private extension Occasion {
         }
     }
 }
-
-/// The ruled lines that a page title stands on, as on writing paper.
-struct TitleRules: View {
-    /// From the line the letters stand on up to the top of a small letter.
-    @ScaledMetric(relativeTo: .largeTitle) private var small = 19.0
-
-    var body: some View {
-        Canvas { canvas, size in
-            func line(_ y: Double) -> Path { Path { $0.move(to: CGPoint(x: 0, y: y)); $0.addLine(to: CGPoint(x: size.width, y: y)) } }
-            canvas.stroke(line(size.height - 0.5), with: .color(Brand.Colors.onDesk.opacity(0.34)), lineWidth: 1)
-            canvas.stroke(line(size.height - small), with: .color(Brand.Colors.onDesk.opacity(0.3)), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
-        }
-        .frame(height: small + 2)
-        .accessibilityHidden(true)
-    }
-}

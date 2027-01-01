@@ -11,6 +11,8 @@ struct PagesView: View {
     @State private var isSearching = false
     @State private var isShowingSettings = false
     @State private var deleting: Letter?
+    /// The room for four envelopes side by side.
+    @State private var gridWidth = 370.0
 
     private enum Place { case allPages }
 
@@ -83,12 +85,6 @@ struct PagesView: View {
                 .foregroundStyle(Brand.Colors.onDesk)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-                .background(alignment: Alignment(horizontal: .leading, vertical: .lastTextBaseline)) {
-                    TitleRules()
-                        .frame(width: 1400)
-                        .alignmentGuide(.lastTextBaseline) { $0[.bottom] }
-                        .offset(x: -300)
-                }
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             if !letters.isEmpty { DeskButton(name: "Search", symbol: "magnifyingglass") { show(search: true) } }
@@ -132,25 +128,56 @@ struct PagesView: View {
     private var occasions: some View {
         VStack(alignment: .leading, spacing: Brand.Space.item) {
             DeskHeading("Write for")
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: typeSize.isAccessibilitySize ? Brand.Space.section : Brand.Space.item) {
-                    ForEach(Occasion.allCases) { occasion in
-                        Button { path.append(occasion) } label: {
-                            VStack(spacing: Brand.Space.pair) {
-                                Envelope(occasion: occasion, width: typeSize.isAccessibilitySize ? 150 : 100)
-                                Text(occasion.name).brandType(.name).foregroundStyle(Brand.Colors.onDesk).lineLimit(1).fixedSize()
-                            }
-                            .contentShape(.rect)
-                        }
-                        .buttonStyle(ToolStyle())
-                    }
-                }
-                .padding(.horizontal, Brand.Space.inset)
-            }
-            .scrollIndicators(.hidden)
-            .scrollClipDisabled()
-            .fixedSize(horizontal: false, vertical: true)
+            if showsAllOccasions { occasionGrid } else { occasionRow }
         }
+    }
+
+    /// Until "Earlier" needs the room, every envelope lies on the desk. Large text needs the wider ones.
+    private var showsAllOccasions: Bool { letters.count < 2 && typeSize <= .large }
+
+    private var occasionGrid: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Brand.Space.item), count: 4), spacing: Brand.Space.inset) {
+            ForEach(Occasion.allCases) { occasion in
+                Button { path.append(occasion) } label: {
+                    VStack(spacing: Brand.Space.pair) {
+                        Envelope(occasion: occasion, width: min(100, (gridWidth - 3 * Brand.Space.item) / 4))
+                        Text(occasion.name)
+                            .font(.system(.subheadline, design: .serif, weight: .semibold))
+                            .foregroundStyle(Brand.Colors.onDesk)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            // A long name may reach into the space beside its envelope.
+                            .padding(.horizontal, -Brand.Space.bind)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(ToolStyle())
+            }
+        }
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { gridWidth = $0 }
+        .padding(.horizontal, Brand.Space.inset)
+    }
+
+    private var occasionRow: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(alignment: .top, spacing: typeSize.isAccessibilitySize ? Brand.Space.section : Brand.Space.item) {
+                ForEach(Occasion.allCases) { occasion in
+                    Button { path.append(occasion) } label: {
+                        VStack(spacing: Brand.Space.pair) {
+                            Envelope(occasion: occasion, width: typeSize.isAccessibilitySize ? 150 : 100)
+                            Text(occasion.name).brandType(.name).foregroundStyle(Brand.Colors.onDesk).lineLimit(1).fixedSize()
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(ToolStyle())
+                }
+            }
+            .padding(.horizontal, Brand.Space.inset)
+        }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var earlier: some View {
