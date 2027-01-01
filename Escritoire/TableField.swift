@@ -106,8 +106,7 @@ struct TableField: View {
                     Button("Delete table", role: .destructive, action: remove)
                 }
             } label: {
-                Image(.Icons.more)
-                    .foregroundStyle(Brand.Colors.selection)
+                LineIcon("ellipsis", color: Brand.Colors.selection)
                     .frame(width: Brand.Size.touch, height: Brand.Size.touch)
                     .background(Brand.Colors.paperTint, in: .circle)
             }
@@ -118,7 +117,7 @@ struct TableField: View {
 
     private func button(_ name: LocalizedStringKey, hint: LocalizedStringKey, isEnabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: Brand.Space.pair) { Image(.Icons.plus); Text(name) }
+            HStack(spacing: Brand.Space.pair) { LineIcon("plus", color: Brand.Colors.selection); Text(name) }
                 .foregroundStyle(Brand.Colors.selection)
                 .padding(.leading, Brand.Space.item)
                 .padding(.trailing, Brand.Space.inset)

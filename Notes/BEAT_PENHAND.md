@@ -2,6 +2,20 @@
 
 APP_SPEC.md is unchanged until the user approves this.
 
+## Direction (the user's decision, 1 Jan 2027)
+Offer most of what Penhand offers, so nobody leaves for a missing feature, and get near its numbers without chasing
+them. Win on speed, clear screens and ease of use. Ideas only: never its drawings, wording or code. This replaces
+"Do not compete on" below where the two differ.
+
+Order proposed by Claude, not decided yet:
+1. Add: a card for each name; lists, titles and alignment; crossed-out words; pencil; photo of the user's own paper;
+   undo; PowerPoint import.
+2. Add, more work: filling in a photographed worksheet; drawing on the page, with circles and arrows; paper that looks used;
+   export to Word.
+3. Already planned: page sizes, desk pictures, size of the writing, more languages.
+4. Leave out: 1,000+ hands, 70+ languages, Android, marking homework.
+A new feature goes inside an existing step or sheet. It never adds a row of buttons over the page.
+
 ## What we saw
 Source: his 27.5 s promo video and five website screenshots. We have not used the app itself.
 - Typed "Grandma" and "Thank"; the pen wrote what looks like "Grondma" and "Thonk" (5.0 s).

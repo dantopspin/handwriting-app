@@ -9,28 +9,51 @@ struct ToolBar<Content: View>: View {
         HStack(spacing: Brand.Space.bind) { content }
             .padding(.horizontal, Brand.Space.pair)
             .frame(maxWidth: .infinity, minHeight: Brand.Size.choice)
-            .background { Capsule().fill(Brand.Colors.surface).brandDepth(.control) }
+            // Within reach of each other on an iPad too.
+            .frame(maxWidth: 560)
+            .floating(in: .capsule)
             // Larger names would not fit; holding a tool shows it large instead.
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 
-struct ToolLabel: View {
+struct ToolLabel<Picture: View>: View {
     let name: LocalizedStringKey
-    let icon: ImageResource
     var isOn = false
+    @ViewBuilder let picture: Picture
 
     var body: some View {
         VStack(spacing: Brand.Space.bind) {
-            Image(icon).foregroundStyle(Brand.Colors.action)
-            Text(name).font(.system(.footnote, design: .serif)).foregroundStyle(Brand.Colors.text).lineLimit(1).minimumScaleFactor(0.8)
+            picture.frame(height: Brand.Size.icon)
+            Text(name).font(.caption2.weight(.medium)).foregroundStyle(Brand.Colors.text).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, minHeight: Brand.Size.choice - Brand.Space.pair)
         .background(isOn ? Brand.Colors.well : .clear, in: .capsule)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(name))
-        .accessibilityShowsLargeContentViewer { Label { Text(name) } icon: { Image(icon) } }
+        .accessibilityShowsLargeContentViewer { VStack { picture; Text(name) } }
+    }
+}
+
+extension ToolLabel where Picture == LineIcon {
+    init(name: LocalizedStringKey, symbol: String, isOn: Bool = false) {
+        self.init(name: name, isOn: isOn) { LineIcon(symbol, color: Brand.Colors.text) }
+    }
+}
+
+/// Every line icon in the app: one of Apple's symbols, always in the same size and weight.
+struct LineIcon: View {
+    let symbol: String
+    var color: Color
+
+    init(_ symbol: String, color: Color = Brand.Colors.action) { (self.symbol, self.color) = (symbol, color) }
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 19, weight: .medium))
+            .foregroundStyle(color)
+            .frame(width: Brand.Size.icon, height: Brand.Size.icon)
     }
 }
 
@@ -38,30 +61,76 @@ struct ToolLabel: View {
 struct MarksBar: View {
     let marks: [Mark]
     let words: ClosedRange<Int>
+    let pageInk: InkColor
     let toggle: (Mark.Kind) -> Void
     let rewrite: () -> Void
+    /// The row of colors over the bar. Words can have both, and one row is seen at a time.
+    @State private var showsInks = false
+    @AppStorage("wordInk") private var lastInk = InkColor.red.rawValue
     @AppStorage("highlighter") private var last = Highlighter.sun
 
     var body: some View {
-        let color = marks.highlighter(on: words)
+        let color = marks.highlighter(on: words), ink = marks.ink(on: words).flatMap(InkColor.init)
+        let seesInks = ink != nil && (showsInks || color == nil)
         VStack(spacing: Brand.Space.item) {
-            if let color {
+            if let ink, seesInks {
+                inks(ink).transition(.opacity.combined(with: .offset(y: Brand.Space.pair)))
+            } else if let color {
                 swatches(color).transition(.opacity.combined(with: .offset(y: Brand.Space.pair)))
             }
             ToolBar {
-                tool("Highlight", .Icons.highlight, isOn: color != nil) { toggle(.highlight(color ?? last)) }
-                tool("Underline", .Icons.underline, isOn: marks.cover(words, with: .underline)) { toggle(.underline) }
-                tool("Bold", .Icons.bold, isOn: marks.cover(words, with: .bold)) { toggle(.bold) }
-                tool("Rewrite", .Icons.rewrite, isOn: false, action: rewrite)
+                tool("Highlight", "highlighter", isOn: color != nil) {
+                    // The first tap brings its colors back.
+                    if color != nil, seesInks { showsInks = false } else { showsInks = false; toggle(.highlight(color ?? last)) }
+                }
+                Button {
+                    if ink != nil, !seesInks { showsInks = true } else { showsInks = true; toggle(.ink((ink ?? firstInk).rawValue)) }
+                } label: {
+                    ToolLabel(name: "Color", isOn: ink != nil) {
+                        Circle().fill((ink ?? pageInk).color).frame(width: 22, height: 22).overlay { Circle().strokeBorder(Brand.Colors.surface, lineWidth: 1) }
+                    }
+                }
+                .buttonStyle(ToolStyle())
+                .accessibilityAddTraits(ink != nil ? .isSelected : [])
+                tool("Underline", "underline", isOn: marks.cover(words, with: .underline)) { toggle(.underline) }
+                tool("Bold", "bold", isOn: marks.cover(words, with: .bold)) { toggle(.bold) }
+                tool("Cross out", "strikethrough", isOn: marks.cover(words, with: .crossOut)) { toggle(.crossOut) }
+                tool("Rewrite", "arrow.clockwise", isOn: false, action: rewrite)
                     .accessibilityHint("Writes the chosen words again")
             }
         }
     }
 
-    private func tool(_ name: LocalizedStringKey, _ icon: ImageResource, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) { ToolLabel(name: name, icon: icon, isOn: isOn) }
+    private func tool(_ name: LocalizedStringKey, _ symbol: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) { ToolLabel(name: name, symbol: symbol, isOn: isOn) }
             .buttonStyle(ToolStyle())
             .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    /// The color used last, or another one when the page is written in it.
+    private var firstInk: InkColor { InkColor(rawValue: lastInk).flatMap { $0 == pageInk ? nil : $0 } ?? (pageInk == .red ? .blue : .red) }
+
+    private func inks(_ chosen: InkColor) -> some View {
+        // The page's own ink comes first, and takes the color away.
+        let others = [InkColor.red, .blue, .black, .claret, .bottle, .violet].filter { $0 != pageInk }.prefix(5)
+        return HStack(spacing: 0) {
+            ForEach([pageInk] + others) { ink in
+                InkDot(ink: ink, isOn: ink == chosen) { choose(ink, insteadOf: chosen) }.frame(maxWidth: .infinity)
+            }
+            AnyInkDot(ink: chosen) { choose($0, insteadOf: chosen) }.frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal, Brand.Space.item)
+        .frame(height: Brand.Size.button)
+        .frame(maxWidth: 560)
+        .floating(in: .capsule)
+    }
+
+    private func choose(_ ink: InkColor, insteadOf chosen: InkColor) {
+        guard ink != chosen else { return }
+        showsInks = true
+        if ink == pageInk { return toggle(.ink(chosen.rawValue)) }
+        lastInk = ink.rawValue
+        toggle(.ink(ink.rawValue))
     }
 
     private func swatches(_ chosen: Highlighter) -> some View {
@@ -87,7 +156,7 @@ struct MarksBar: View {
         }
         .padding(.horizontal, Brand.Space.item)
         .frame(height: Brand.Size.button)
-        .background { Capsule().fill(Brand.Colors.surface).brandDepth(.control) }
+        .floating(in: .capsule)
     }
 }
 

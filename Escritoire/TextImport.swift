@@ -4,7 +4,7 @@ import PDFKit
 import UniformTypeIdentifiers
 import Vision
 
-/// Gets the words out of PDF and Word files and out of photos.
+/// Gets the words out of files and photos. Most kinds of files have their own reader in FileReaders.swift.
 nonisolated enum TextImport {
     enum Problem: Error { case unreadable, locked, empty }
 
@@ -14,7 +14,14 @@ nonisolated enum TextImport {
         var isShortened = false
     }
 
-    static let types: [UTType] = [.pdf, UTType("org.openxmlformats.wordprocessingml.document"), .rtf, .plainText].compactMap(\.self)
+    /// The kinds of files by the end of their name.
+    private enum Kind: String, CaseIterable {
+        case pdf, docx, docm, doc, rtf, pptx, pptm, xlsx, xlsm, odt, ods, odp, pages, numbers, key, epub, html, htm, csv, tsv, md, markdown, txt
+    }
+
+    static let types: [UTType] = Kind.allCases.compactMap { UTType(filenameExtension: $0.rawValue) } + [.plainText]
+        // These can also be folders that look like a file, which is a type of its own.
+        + [Kind.pages, .numbers, .key].flatMap { UTType.types(tag: $0.rawValue, tagClass: .filenameExtension, conformingTo: nil) }
     /// About six written pages.
     static let mostWords = 1500
 
@@ -22,23 +29,57 @@ nonisolated enum TextImport {
     static func read(_ url: URL) async throws -> Result {
         let isOpen = url.startAccessingSecurityScopedResource()
         defer { if isOpen { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url) else { throw Problem.unreadable }
-        let type = UTType(filenameExtension: url.pathExtension) ?? .data
-        let contents: [PagePart.Content]
-        if type.conforms(to: .pdf) {
-            contents = [.text(try await pdf(data))]
-        } else if type.conforms(to: .rtf) {
-            guard let text = try? NSAttributedString(data: data, options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil) else { throw Problem.unreadable }
-            contents = [.text(text.string)]
-        } else if type.conforms(to: .text) {
-            guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16) ?? String(data: data, encoding: .windowsCP1252) else { throw Problem.unreadable }
-            contents = [.text(text)]
-        } else {
-            contents = try WordFile.read(data)
+        let isFolder = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+        guard let data = try? Data(contentsOf: isFolder ? url.appending(path: "Index.zip") : url, options: .mappedIfSafe) else { throw Problem.unreadable }
+        var kind = Kind(rawValue: url.pathExtension.lowercased())
+        // Some programs give a file the wrong ending, mostly ".doc".
+        if [.doc, .docx].contains(kind) {
+            if data.starts(with: Data("{\\rtf".utf8)) { kind = .rtf } else if data.starts(with: Data("PK".utf8)) { kind = .docx } else if data.prefix(300).contains(Data("<html".utf8)) { kind = .html }
+        }
+        let contents: [PagePart.Content] = switch kind {
+        case .pdf: [.text(try await pdf(data))]
+        case .rtf: [.text(try richText(data))]
+        case .doc: try OldWordFile.read(data)
+        case .docx, .docm: try unlocked(data, WordFile.read)
+        case .pptx, .pptm: try unlocked(data, SlidesFile.read)
+        case .xlsx, .xlsm: try unlocked(data, SheetFile.read)
+        case .odt, .ods, .odp: try OpenFile.read(data)
+        case .pages: try await work(data, .pages)
+        case .numbers: try await work(data, .numbers)
+        case .key: try await work(data, .keynote)
+        case .epub: try BookFile.read(data)
+        case .html, .htm: WebFile.read(try plainText(data, isWeb: true))
+        case .csv, .tsv: CommaFile.read(try plainText(data))
+        case .md, .markdown: MarkdownFile.read(try plainText(data))
+        case .txt, nil: [.text(try plainText(data))]
         }
         let result = shorten(contents.map { if case .text(let text) = $0 { .text(clean(text)) } else { $0 } })
         guard result.contents.contains(where: { PagePart(content: $0).block != nil }) else { throw Problem.empty }
         return result
+    }
+
+    private static func work(_ data: Data, _ app: WorkFile.App) async throws -> [PagePart.Content] {
+        // Files from before 2013 are built in another way, but most hold a PDF of themselves.
+        if let pdf = ZipFile(data).file(named: "QuickLook/Preview.pdf"), !ZipFile(data).names.contains(where: { $0.hasSuffix(".iwa") || $0.hasSuffix("Index.zip") }) { return [.text(try await self.pdf(pdf))] }
+        return try WorkFile.read(data, from: app)
+    }
+
+    private static func richText(_ data: Data) throws -> String {
+        guard let text = try? NSAttributedString(data: data, options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil) else { throw Problem.unreadable }
+        return text.string
+    }
+
+    private static func plainText(_ data: Data, isWeb: Bool = false) throws -> String {
+        // Empty bytes mean that it is no text, unless the file starts by saying that each letter takes two.
+        let isWide = data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF])
+        guard isWide || !data.prefix(4000).contains(0) else { throw Problem.unreadable }
+        guard let text = isWide ? String(data: data, encoding: .utf16) : isWeb ? WebFile.text(data) : String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252) else { throw Problem.unreadable }
+        return text
+    }
+
+    private static func unlocked(_ data: Data, _ read: (Data) throws -> [PagePart.Content]) throws -> [PagePart.Content] {
+        if let disk = OldDisk(data), disk.isLocked { throw Problem.locked }
+        return try read(data)
     }
 
     /// Takes out what is only there for the printer.
@@ -46,10 +87,20 @@ nonisolated enum TextImport {
         text.replacing("\r\n", with: "\n").replacing(/[\r\u{2028}\u{2029}\u{0C}\u{0B}]/, with: "\n")
             .replacing(/[\u{AD}\u{200B}\u{FEFF}\u{FFFC}]/, with: "")
             .replacing("ﬁ", with: "fi").replacing("ﬂ", with: "fl").replacing("ﬀ", with: "ff").replacing("ﬃ", with: "ffi").replacing("ﬄ", with: "ffl")
-            .replacing(/(?m)^[ \t]*[•◦▪●‣∙\u{F0B7}][ \t]*/, with: "- ")
+            .replacing(/(?m)^[ \t]*[•◦▪●‣∙\u{F0B7}][ \t]*/, with: "• ")
             .replacing(/[ \t\u{A0}]+\n/, with: "\n")
             .replacing(/\n{3,}/, with: "\n\n")
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Tables of one column only arrange the text, and very large ones do not fit on the paper.
+    static func table(_ rows: [[String]]) -> PagePart.Content? {
+        let columns = rows.map(\.count).max() ?? 0
+        guard (2...6).contains(columns), (2...40).contains(rows.count) else {
+            let lines = rows.map { $0.filter { !$0.isEmpty }.joined(separator: ", ") }.joined(separator: "\n")
+            return lines.isEmpty ? nil : .text(lines)
+        }
+        return .table(HandwritingEngine.Table(rows: rows.map { $0 + Array(repeating: "", count: columns - $0.count) }, hasHeader: true))
     }
 
     static func shorten(_ contents: [PagePart.Content]) -> Result {
@@ -203,41 +254,12 @@ nonisolated enum TextImport {
 /// A Word file is a zip archive with the text in one XML file.
 nonisolated enum WordFile {
     static func read(_ data: Data) throws -> [PagePart.Content] {
-        guard let xml = file(named: "word/document.xml", in: [UInt8](data)) else { throw TextImport.Problem.unreadable }
+        guard let xml = ZipFile(data).file(named: "word/document.xml") else { throw TextImport.Problem.unreadable }
         let reader = Reader()
         let parser = XMLParser(data: xml)
         parser.delegate = reader
         guard parser.parse() else { throw TextImport.Problem.unreadable }
         return reader.finish()
-    }
-
-    private static func file(named name: String, in bytes: [UInt8]) -> Data? {
-        func number(_ at: Int, _ count: Int) -> Int? {
-            guard at >= 0, at + count <= bytes.count else { return nil }
-            return (0..<count).reduce(0) { $0 | Int(bytes[at + $1]) << (8 * $1) }
-        }
-        // The list of files is at the end of the archive.
-        guard bytes.count > 22, let end = stride(from: bytes.count - 22, through: max(0, bytes.count - 66_000), by: -1).first(where: { number($0, 4) == 0x06054b50 }),
-              let count = number(end + 10, 2), var at = number(end + 16, 4) else { return nil }
-        for _ in 0..<count {
-            guard number(at, 4) == 0x02014b50, let method = number(at + 10, 2), let packed = number(at + 20, 4), let size = number(at + 24, 4),
-                  let nameLength = number(at + 28, 2), let extra = number(at + 30, 2), let comment = number(at + 32, 2), let start = number(at + 42, 4),
-                  at + 46 + nameLength <= bytes.count else { return nil }
-            if String(decoding: bytes[at + 46..<at + 46 + nameLength], as: UTF8.self) == name {
-                guard let localName = number(start + 26, 2), let localExtra = number(start + 28, 2) else { return nil }
-                let from = start + 30 + localName + localExtra
-                guard from + packed <= bytes.count, size > 0, size < 60_000_000 else { return nil }
-                if method == 0 { return Data(bytes[from..<from + packed]) }
-                guard method == 8 else { return nil }
-                var out = [UInt8](repeating: 0, count: size)
-                let written = bytes[from..<from + packed].withUnsafeBufferPointer {
-                    compression_decode_buffer(&out, size, $0.baseAddress!, packed, nil, COMPRESSION_ZLIB)
-                }
-                return written == size ? Data(out) : nil
-            }
-            at += 46 + nameLength + extra + comment
-        }
-        return nil
     }
 
     private final class Reader: NSObject, XMLParserDelegate {
@@ -286,7 +308,7 @@ nonisolated enum WordFile {
             // Word leaves a space between paragraphs that is not in the text. Short lines, as in an address, stay together.
             let isLong = paragraph.count > 60 || lastParagraph.count > 60
             if isLong, !(isItem && lastWasItem), !text.isEmpty { text += "\n" }
-            text += (isItem && !paragraph.isEmpty ? "- " : "") + paragraph + "\n"
+            text += (isItem && !paragraph.isEmpty ? "• " : "") + paragraph + "\n"
             lastParagraph = paragraph
             lastWasItem = isItem
         }
@@ -296,14 +318,11 @@ nonisolated enum WordFile {
         }
 
         private func addTable() {
-            let columns = rows.map(\.count).max() ?? 0
-            // Tables of one column only arrange the text, and very large ones do not fit on the paper.
-            guard (2...6).contains(columns), (2...40).contains(rows.count) else {
-                text += rows.map { $0.filter { !$0.isEmpty }.joined(separator: ", ") }.joined(separator: "\n") + "\n"
-                return
+            switch TextImport.table(rows) {
+            case .text(let lines)?: text += lines + "\n"
+            case let table?: addText(); contents.append(table)
+            case nil: break
             }
-            addText()
-            contents.append(.table(HandwritingEngine.Table(rows: rows.map { $0 + Array(repeating: "", count: columns - $0.count) }, hasHeader: true)))
         }
 
         private func addText() {
@@ -312,5 +331,164 @@ nonisolated enum WordFile {
         }
 
         func finish() -> [PagePart.Content] { addText(); return contents }
+    }
+}
+
+/// The files inside Word, Excel, PowerPoint and OpenDocument files and books.
+nonisolated struct ZipFile {
+    private let bytes: Data
+
+    init(_ data: Data) { bytes = data.startIndex == 0 ? data : Data(data) }
+
+    /// The names of all files, as the archive lists them.
+    var names: [String] {
+        var all: [String] = []
+        walk { name, _ in all.append(name); return true }
+        return all
+    }
+
+    func file(named name: String) -> Data? {
+        var found: Data?
+        walk { next, at in
+            if next == name { found = unpack(at); return false }
+            return true
+        }
+        return found
+    }
+
+    private func number(_ at: Int, _ count: Int) -> Int? {
+        guard at >= 0, at + count <= bytes.count else { return nil }
+        return (0..<count).reduce(0) { $0 | Int(bytes[at + $1]) << (8 * $1) }
+    }
+
+    /// Goes over the list of files, which is at the end of the archive, for as long as it is told to.
+    private func walk(_ visit: (String, Int) -> Bool) {
+        guard bytes.count > 22, let end = stride(from: bytes.count - 22, through: max(0, bytes.count - 66_000), by: -1).first(where: { number($0, 4) == 0x06054b50 }),
+              let count = number(end + 10, 2), var at = number(end + 16, 4) else { return }
+        for _ in 0..<count {
+            guard number(at, 4) == 0x02014b50, let length = number(at + 28, 2), let extra = number(at + 30, 2), let comment = number(at + 32, 2),
+                  at + 46 + length <= bytes.count, visit(String(decoding: bytes[at + 46..<at + 46 + length], as: UTF8.self), at) else { return }
+            at += 46 + length + extra + comment
+        }
+    }
+
+    private func unpack(_ at: Int) -> Data? {
+        guard let method = number(at + 10, 2), let packed = number(at + 20, 4), let size = number(at + 24, 4), let start = number(at + 42, 4),
+              let localName = number(start + 26, 2), let localExtra = number(start + 28, 2) else { return nil }
+        let from = start + 30 + localName + localExtra
+        guard from + packed <= bytes.count, size > 0, size < 60_000_000 else { return nil }
+        if method == 0 { return Data(bytes[from..<from + packed]) }
+        guard method == 8 else { return nil }
+        var out = [UInt8](repeating: 0, count: size)
+        let written = [UInt8](bytes[from..<from + packed]).withUnsafeBufferPointer {
+            compression_decode_buffer(&out, size, $0.baseAddress!, packed, nil, COMPRESSION_ZLIB)
+        }
+        return written == size ? Data(out) : nil
+    }
+}
+
+/// A PowerPoint file has one XML file for each slide.
+nonisolated enum SlidesFile {
+    static func read(_ data: Data) throws -> [PagePart.Content] {
+        let zip = ZipFile(data)
+        guard let list = zip.file(named: "ppt/presentation.xml").flatMap({ XMLAttributes.of("p:sldId", in: $0) }),
+              let links = zip.file(named: "ppt/_rels/presentation.xml.rels").flatMap({ XMLAttributes.of("Relationship", in: $0) })
+        else { throw TextImport.Problem.unreadable }
+        let targets = Dictionary(links.compactMap { link in link["Id"].flatMap { id in link["Target"].map { (id, $0) } } }, uniquingKeysWith: { first, _ in first })
+        var contents: [PagePart.Content] = [], words = 0
+        // The order of the list is the order of the slides, whatever the files are called.
+        for slide in list where words <= TextImport.mostWords {
+            guard let target = slide["r:id"].flatMap({ targets[$0] }),
+                  let xml = zip.file(named: target.hasPrefix("/") ? String(target.dropFirst()) : "ppt/" + target) else { continue }
+            let reader = Reader(), parser = XMLParser(data: xml)
+            parser.delegate = reader
+            guard parser.parse() else { throw TextImport.Problem.unreadable }
+            for content in reader.finish() {
+                words += PagePart(content: content).plain.split(whereSeparator: \.isWhitespace).count
+                if case .text(let new) = content, case .text(let text)? = contents.last {
+                    contents[contents.count - 1] = .text(text + "\n\n" + new)
+                } else {
+                    contents.append(content)
+                }
+            }
+        }
+        return contents
+    }
+
+    private final class Reader: NSObject, XMLParserDelegate {
+        private enum Place { case title, list, other, footer }
+        private var title = "", contents: [PagePart.Content] = []
+        private var place = Place.other, paragraphs: [(text: String, hasDot: Bool)] = []
+        private var paragraph = "", hasDot = false, cell = ""
+        private var rows: [[String]] = [], row: [String] = []
+        private var skipped = 0, isText = false, isTable = false, isHidden = false
+
+        func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?, attributes: [String: String]) {
+            if name == "mc:Fallback" { skipped += 1 }
+            guard skipped == 0 else { return }
+            switch name {
+            case "p:sld": isHidden = ["0", "false"].contains(attributes["show"])
+            case "p:sp": place = .other; paragraphs = []
+            case "p:ph":
+                place = switch attributes["type"] {
+                case "title", "ctrTitle": .title
+                case "sldNum", "dt", "ftr", "hdr": .footer
+                case "subTitle": .other
+                // The main text of a slide has dots unless it says otherwise.
+                default: .list
+                }
+            case "a:p": paragraph = ""; hasDot = place == .list
+            case "a:buNone": hasDot = false
+            case "a:buChar", "a:buAutoNum": hasDot = true
+            case "a:t": isText = true
+            case "a:br": paragraph += place == .title || isTable ? " " : "\n"
+            case "a:tbl": isTable = true; rows = []
+            case "a:tr": row = []
+            case "a:tc": cell = ""
+            default: break
+            }
+        }
+
+        func parser(_ parser: XMLParser, foundCharacters string: String) {
+            if isText, skipped == 0 { paragraph += string }
+        }
+
+        func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
+            if name == "mc:Fallback" { skipped -= 1; return }
+            guard skipped == 0 else { return }
+            switch name {
+            case "a:t": isText = false
+            case "a:p":
+                if isTable { cell += paragraph + " " } else if paragraph.contains(where: { !$0.isWhitespace }) { paragraphs.append((paragraph, hasDot)) }
+            case "a:tc": row.append(cell.split(whereSeparator: \.isWhitespace).joined(separator: " "))
+            case "a:tr": rows.append(row)
+            case "a:tbl": isTable = false; addTable()
+            case "p:sp": addShape()
+            default: break
+            }
+        }
+
+        private func addShape() {
+            defer { paragraphs = []; place = .other }
+            guard !paragraphs.isEmpty else { return }
+            switch place {
+            case .footer: break
+            case .title: title = paragraphs.map(\.text).joined(separator: " ")
+            case .list, .other:
+                // A single sentence is not a list.
+                let isList = paragraphs.count > 1
+                contents.append(.text(paragraphs.map { (isList && $0.hasDot ? "• " : "") + $0.text }.joined(separator: "\n")))
+            }
+        }
+
+        private func addTable() {
+            if let table = TextImport.table(rows) { contents.append(table) }
+        }
+
+        /// The title first, wherever it is in the file.
+        func finish() -> [PagePart.Content] {
+            guard !isHidden else { return [] }
+            return (title.isEmpty ? [] : [.text(title)]) + contents
+        }
     }
 }

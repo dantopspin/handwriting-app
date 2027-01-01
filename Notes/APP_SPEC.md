@@ -51,9 +51,9 @@ pictures and iPad are in: see SCOPE_V1.md.) English and Latin-alphabet languages
 - Writing one page never freezes scrolling; speed target set after the penStroke test.
 
 ## Design rules (user, 31 Dec 2026: native Apple first, lightly adapted to our brand)
-- Font: San Francisco through system text styles. New York serif only for the wordmark and monograms.
+- Font: San Francisco through system text styles. No serif (new look, 1 Jan 2027).
 - Colour: Apple's semantic colours for backgrounds, cards, labels and separators, so Dark Mode
-  works. One brand tint as AccentColor: #1F3F7F light, #A9C1F5 dark.
+  works. One brand tint as AccentColor: #1B55C4 light, #8FB4FF dark.
 - Components: standard SwiftUI, unmodified. System bars and buttons look like Liquid Glass on
   iOS 26 and later, and classic on iOS 18; never draw our own glass.
 - Brand lives in the icon (ivory nib on navy), the tint and the paper. Occasion colours appear
@@ -86,6 +86,6 @@ Order: penStroke page test -> engine -> app screens -> TestFlight -> App Store.
 - Your hand: 9 short phrases cover every small letter; 8 optional ones add capitals and numbers. Letters not
   written yet come from the Upright hand.
 - Built: save to Photos, share as image or PDF, print, copy, ink only (clear PNG). Long letters are cut between
-  lines into several sheets. No watermark or Pro limits yet.
-- Not built yet: Pro, first-run introduction, app icon.
+  lines into several sheets. The free version's mark is at the foot of each sheet.
+- Not built yet: first-run introduction, app icon. Pro is built; buying is not tested yet.
 - Not supported yet: Russian and other non-Latin letters, joined-up writing.

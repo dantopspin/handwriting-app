@@ -1,27 +1,31 @@
 import HandwritingEngine
 import SwiftUI
 
-/// Page and panel titles are set in the serif of the app.
-enum BarTitles {
-    static func setUp() {
-        func font(_ style: UIFont.TextStyle) -> UIFont {
-            let base = UIFont.preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).fontDescriptor
-            let serif = (base.withDesign(.serif) ?? base).addingAttributes([.traits: [UIFontDescriptor.TraitKey.weight: UIFont.Weight.semibold]])
-            return UIFont(descriptor: serif, size: 0)
-        }
-        UINavigationBar.appearance().titleTextAttributes = [.font: font(.title3)]
-    }
-}
-
 extension View {
-    /// The wooden desk that pages lie on.
+    /// The quiet ground that letters lie on.
     func deskBackground() -> some View {
+        background { Material3D.gradient(Brand.Colors.ground, Brand.Colors.desk).ignoresSafeArea().accessibilityHidden(true) }
+    }
+
+    /// What lies behind the controls at the foot of a screen fades into the desk, instead of being cut by them.
+    func fadesIntoDesk() -> some View {
         background {
-            Color.clear
-                .overlay { Image(.desk).resizable().scaledToFill() }
-                .clipped()
-                .ignoresSafeArea()
-                .accessibilityHidden(true)
+            LinearGradient(stops: [.init(color: Brand.Colors.desk.opacity(0), location: 0), .init(color: Brand.Colors.desk, location: 0.5)],
+                           startPoint: .top, endPoint: .bottom)
+                .padding(.top, -Brand.Size.choice)
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// Controls that float over a page: the system's glass, or a blur before iOS 26.
+    @ViewBuilder func floating(in shape: some Shape, tint: Color? = nil) -> some View {
+        if #available(iOS 26, *) {
+            glassEffect(.regular.tint(tint).interactive(), in: shape)
+        } else if let tint {
+            background { shape.fill(tint).brandDepth(.control) }
+        } else {
+            background { shape.fill(.regularMaterial).brandDepth(.control) }
         }
     }
 }
@@ -50,7 +54,7 @@ struct CancelItem: ToolbarContent {
 
 private extension Text {
     func barButton() -> some View {
-        font(.system(.body, design: .serif, weight: .semibold)).foregroundStyle(Brand.Colors.action)
+        font(.system(.body, weight: .semibold)).foregroundStyle(Brand.Colors.action)
     }
 }
 
@@ -62,33 +66,9 @@ enum Panel {
     struct Long: CustomPresentationDetent {
         static func height(in context: Context) -> CGFloat? { min(Panel.height, context.maxDetentValue * 0.65) }
     }
-
-    /// For a panel with little in it.
-    struct Short: CustomPresentationDetent {
-        static func height(in context: Context) -> CGFloat? { min(430, context.maxDetentValue * 0.65) }
-    }
 }
 
-extension View {
-    /// The same frame for every panel over a page: a title in the middle and Done.
-    func panel(_ title: LocalizedStringKey, detent: PresentationDetent = .custom(Panel.Long.self), close: @escaping () -> Void) -> some View {
-        NavigationStack {
-            self
-                .background(Brand.Colors.ground)
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { DoneItem(action: close) }
-        }
-        .presentationDetents([detent, .large])
-        .presentationBackgroundInteraction(.enabled(upThrough: detent))
-        // A drag moves the list. The bar on top makes the panel taller.
-        .presentationContentInteraction(.scrolls)
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Brand.Colors.ground)
-    }
-}
-
-/// A round button lying on the desk.
+/// A round button over the letters.
 struct DeskButton: View {
     let name: LocalizedStringKey
     let symbol: String
@@ -100,7 +80,7 @@ struct DeskButton: View {
                 .font(.system(size: 19, weight: .medium))
                 .foregroundStyle(Brand.Colors.text)
                 .frame(width: Brand.Size.touch, height: Brand.Size.touch)
-                .background { Circle().fill(Brand.Colors.surface).brandDepth(.control) }
+                .floating(in: .circle)
                 .contentShape(.circle)
         }
         .buttonStyle(ToolStyle())
@@ -148,12 +128,12 @@ struct Envelope: View {
     let occasion: Occasion
     let width: Double
 
-    static func height(width: Double) -> Double { width * 1.18 }
+    /// Its height, for its width.
+    static let ratio = 1.18
+    static func height(width: Double) -> Double { width * ratio }
 
     var body: some View {
-        let flap = width * 0.52, height = Self.height(width: width)
-        ZStack(alignment: .top) {
-            Canvas { canvas, _ in back(&canvas, flap: flap, height: height) }
+        OpenEnvelope(occasion: occasion, width: width) {
             PaperSheet(paper: occasion.paper.plain, radius: 2)
                 .overlay {
                     HandLine(text: occasion.sample, hand: occasion.hand, pen: occasion.pen, ink: occasion.ink)
@@ -164,13 +144,32 @@ struct Envelope: View {
                 }
                 .frame(width: width * 0.88, height: width * 0.72)
                 .padding(.top, width * 0.23)
-            Canvas { canvas, _ in front(&canvas, flap: flap, height: height) }
         }
-        .frame(width: width, height: height)
         .accessibilityHidden(true)
     }
+}
 
-    private static let light = Color(hex: 0xFBF7EC), shade = Color(hex: 0xEFE6D2)
+/// The envelope itself. What is given lies between its back and its front.
+struct OpenEnvelope<Content: View>: View {
+    let occasion: Occasion
+    let width: Double
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let flap = width * 0.52, height = Envelope.height(width: width)
+        ZStack(alignment: .top) {
+            Canvas { canvas, _ in back(&canvas, flap: flap, height: height) }
+            content
+            Canvas { canvas, _ in front(&canvas, flap: flap, height: height) }.allowsHitTesting(false)
+        }
+        .frame(width: width, height: height)
+        // Folded paper has soft corners.
+        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: corner, bottomTrailingRadius: corner))
+    }
+
+    private var corner: Double { min(6, width * 0.03) }
+    private var light: Color { Color(hex: 0xFBF7EC) }
+    private var shade: Color { Color(hex: 0xEFE6D2) }
 
     private func shape(_ points: [(Double, Double)]) -> Path {
         Path { path in
@@ -189,19 +188,24 @@ struct Envelope: View {
         outline.addLine(to: CGPoint(x: width, y: height))
         outline.addLine(to: CGPoint(x: 0, y: height))
         outline.closeSubpath()
-        canvas.fill(outline, with: .linearGradient(Gradient(colors: [Self.shade, Self.light]), startPoint: .zero, endPoint: CGPoint(x: 0, y: height)))
+        canvas.fill(outline, with: .linearGradient(Gradient(colors: [shade, light]), startPoint: .zero, endPoint: CGPoint(x: 0, y: height)))
         let lining = shape([(width * 0.05, flap), (width / 2, flap * 0.12), (width * 0.95, flap), (width * 0.95, flap + body * 0.6), (width * 0.05, flap + body * 0.6)])
         canvas.drawLayer { layer in
             layer.clip(to: lining)
-            occasion.lining.draw(in: &layer, size: CGSize(width: width, height: height))
+            // The pattern grows with a large envelope.
+            let scale = max(1, width / 190)
+            layer.scaleBy(x: scale, y: scale)
+            occasion.lining.draw(in: &layer, size: CGSize(width: width / scale, height: height / scale))
         }
         canvas.fill(shape([(0, flap), (width, flap), (width, flap + body * 0.5), (0, flap + body * 0.5)]), with: .color(.black.opacity(0.13)))
     }
 
     private func front(_ canvas: inout GraphicsContext, flap: Double, height: Double) {
         let body = height - flap, middle = (width / 2, flap + body * 0.56)
-        canvas.fill(shape([(0, flap), middle, (0, height)]), with: .color(Self.shade))
-        canvas.fill(shape([(width, flap), middle, (width, height)]), with: .color(Self.shade))
+        for (edge, side) in [(0, shape([(0, flap), middle, (0, height)])), (width, shape([(width, flap), middle, (width, height)]))] {
+            canvas.fill(side, with: .linearGradient(Gradient(colors: [light.mix(with: shade, by: 0.5), shade]), startPoint: CGPoint(x: edge, y: 0), endPoint: CGPoint(x: middle.0, y: 0)))
+            canvas.fill(side, with: .tiledImage(Material3D.grain))
+        }
         canvas.stroke(Path { $0.addLines([CGPoint(x: 0, y: flap), CGPoint(x: middle.0, y: middle.1), CGPoint(x: width, y: flap)]) },
                       with: .color(.white.opacity(0.7)), lineWidth: 1)
         var bottom = Path()
@@ -210,8 +214,11 @@ struct Envelope: View {
         bottom.addQuadCurve(to: CGPoint(x: width * 0.55, y: flap + body * 0.47), control: CGPoint(x: width / 2, y: flap + body * 0.41))
         bottom.addLine(to: CGPoint(x: width, y: height))
         bottom.closeSubpath()
-        canvas.addFilter(.shadow(color: Color(hex: 0x3C280A).opacity(0.35), radius: width * 0.012, y: -width * 0.006))
-        canvas.fill(bottom, with: .linearGradient(Gradient(colors: [Self.light, Self.shade]), startPoint: CGPoint(x: 0, y: flap), endPoint: CGPoint(x: 0, y: height)))
+        canvas.drawLayer { layer in
+            layer.addFilter(.shadow(color: Color(hex: 0x3C280A).opacity(0.35), radius: width * 0.012, y: -width * 0.006))
+            layer.fill(bottom, with: .linearGradient(Gradient(colors: [light, shade]), startPoint: CGPoint(x: 0, y: flap), endPoint: CGPoint(x: 0, y: height)))
+        }
+        canvas.fill(bottom, with: .tiledImage(Material3D.grain))
     }
 }
 

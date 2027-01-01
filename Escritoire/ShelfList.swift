@@ -98,11 +98,11 @@ struct ShelfList<Shelf: Hashable, Item: Identifiable & Hashable, Lead: View, Til
                         let isOn = shelf == current
                         Button { choose(shelf) } label: {
                             Text(name(shelf))
-                                .font(.system(.body, design: .serif))
-                                .foregroundStyle(isOn ? Brand.Colors.onAction : Brand.Colors.text)
+                                .font(.system(.body))
+                                .foregroundStyle(isOn ? Brand.Colors.ground : Brand.Colors.text)
                                 .padding(.horizontal, Brand.Space.inset)
                                 .frame(minHeight: Brand.Size.touch)
-                                .background(isOn ? Brand.Colors.action : Brand.Colors.surface, in: .capsule)
+                                .background(isOn ? Brand.Colors.text : Brand.Colors.surface, in: .capsule)
                                 .contentShape(.capsule)
                         }
                         .buttonStyle(ToolStyle())

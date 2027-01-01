@@ -1,0 +1,23 @@
+{
+  "identifier" : "3F1C7A52",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    { "displayPrice" : "39.99", "familyShareable" : false, "internalID" : "6A10C001",
+      "localizations" : [ { "description" : "No mark, PDF, printing and ink only. Pay once.", "displayName" : "Pro for good", "locale" : "en_US" } ],
+      "productID" : "pro.good", "referenceName" : "Pro for good", "type" : "NonConsumable" }
+  ],
+  "settings" : { "_storefront" : "USA", "_locale" : "en_US" },
+  "subscriptionGroups" : [
+    { "id" : "6A10C100", "localizations" : [], "name" : "Pro",
+      "subscriptions" : [
+        { "adHocOffers" : [], "codeOffers" : [], "displayPrice" : "19.99", "familyShareable" : false, "groupNumber" : 1, "internalID" : "6A10C002", "introductoryOffer" : null,
+          "localizations" : [ { "description" : "No mark, PDF, printing and ink only.", "displayName" : "Pro for a year", "locale" : "en_US" } ],
+          "productID" : "pro.year", "recurringSubscriptionPeriod" : "P1Y", "referenceName" : "Pro for a year", "subscriptionGroupID" : "6A10C100", "type" : "RecurringSubscription" },
+        { "adHocOffers" : [], "codeOffers" : [], "displayPrice" : "3.99", "familyShareable" : false, "groupNumber" : 1, "internalID" : "6A10C003",
+          "introductoryOffer" : { "displayPrice" : "2.99", "internalID" : "6A10C004", "numberOfPeriods" : 1, "paymentMode" : "payAsYouGo", "subscriptionPeriod" : "P1M" },
+          "localizations" : [ { "description" : "No mark, PDF, printing and ink only.", "displayName" : "Pro for a month", "locale" : "en_US" } ],
+          "productID" : "pro.month", "recurringSubscriptionPeriod" : "P1M", "referenceName" : "Pro for a month", "subscriptionGroupID" : "6A10C100", "type" : "RecurringSubscription" }
+      ] }
+  ],
+  "version" : { "major" : 3, "minor" : 0 }
+}

@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import HandwritingEngine
 import ImageIO
 import SwiftUI
@@ -12,6 +13,11 @@ nonisolated struct PageExport: Sendable {
     let paper: Paper
     /// Leaves out the paper: clear in images, white in PDFs.
     let inkOnly: Bool
+    /// The free version signs each sheet at its foot. Whoever forgets to say gets the mark, never the other way round.
+    var isMarked = true
+
+    /// The name of the app is not decided. This is the only place to change it.
+    static let mark = String(localized: "Written with Letters")
 
     struct Files: Sendable {
         var images: [URL]
@@ -19,62 +25,26 @@ nonisolated struct PageExport: Sendable {
         var sheets: Int
     }
 
-    struct Sheet: Equatable {
-        var rows: Range<Int>
-        /// Where the sheet starts on the page.
-        var top: Double
-        var height: Double
-    }
-
     private var page: Page { drawing.page }
 
-    /// Cuts a long page between lines of writing, so that no word is split.
-    func sheets(height: Double) -> [Sheet] {
-        let lines = page.baselines
-        guard page.size.height > height, let first = lines.first else {
-            return [Sheet(rows: 0..<max(lines.count, 1), top: 0, height: height)]
-        }
-        // The writing stays off whatever is printed along the bottom.
-        let bottom = max(first * 0.62, paper.edge + 1.6 * page.xHeight)
-        let written = Set(page.strokes.map(\.row))
-        var sheets: [Sheet] = []
-        var start = 0
-        while start < lines.count {
-            let top = start == 0 ? 0 : lines[start] - first
-            var end = start + 1
-            while end < lines.count, lines[end] - top <= height - bottom { end += 1 }
-            // A formula or a table is not cut, unless it is taller than a sheet.
-            if let block = page.blocks.first(where: { $0.contains(end) && $0.lowerBound < end }), block.lowerBound > start { end = block.lowerBound }
-            sheets.append(Sheet(rows: start..<end, top: top, height: height))
-            // An empty line at the top of a new sheet would only look like a mistake.
-            start = end
-            while start < lines.count, !written.contains(start) { start += 1 }
-        }
-        return sheets
-    }
-
-    /// Makes the files to save and share. Short letters are one image, long ones are several.
+    /// Makes the files to save and share. There is one image for each sheet.
     @concurrent func write(named name: String) async throws -> Files {
         let folder = URL.temporaryDirectory.appending(path: "Share/\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
-        let paper = Locale.current.measurementSystem == .us ? CGSize(width: 612, height: 792) : CGSize(width: 595.28, height: 841.89)
-        let sheetHeight = page.size.width * paper.height / paper.width
+        let paper = PageSize.of(page).paper, sheets = page.written
         let pdf = folder.appending(path: "\(name).pdf")
-        let pdfSheets = sheets(height: sheetHeight)
-        try makePDF(pdfSheets, paper: paper, title: name).write(to: pdf)
+        try makePDF(sheets, paper: paper, title: name).write(to: pdf)
 
-        let isShort = page.size.height <= page.size.width * 2
-        let imageSheets = isShort ? sheets(height: page.size.height) : pdfSheets
         var images: [URL] = []
-        for (index, sheet) in imageSheets.enumerated() {
+        for (index, sheet) in sheets.enumerated() {
             try Task.checkCancellation()
-            let number = imageSheets.count > 1 ? " \(index + 1)" : ""
+            let number = sheets.count > 1 ? " \(index + 1)" : ""
             let url = folder.appending(path: "\(name)\(number).\(inkOnly ? "png" : "jpg")")
             try makeImage(sheet).write(to: url)
             images.append(url)
         }
-        return Files(images: images, pdf: pdf, sheets: pdfSheets.count)
+        return Files(images: images, pdf: pdf, sheets: sheets.count)
     }
 
     static func removeOldFiles() {
@@ -83,7 +53,7 @@ nonisolated struct PageExport: Sendable {
 
     private struct Failure: Error {}
 
-    private func makeImage(_ sheet: Sheet) throws -> Data {
+    private func makeImage(_ sheet: Page.Sheet) throws -> Data {
         let scale = 2.4
         let size = CGSize(width: (page.size.width * scale).rounded(), height: (sheet.height * scale).rounded())
         let alpha: CGImageAlphaInfo = inkOnly ? .premultipliedLast : .noneSkipLast
@@ -102,7 +72,7 @@ nonisolated struct PageExport: Sendable {
         return data as Data
     }
 
-    private func makePDF(_ sheets: [Sheet], paper: CGSize, title: String) throws -> Data {
+    private func makePDF(_ sheets: [Page.Sheet], paper: CGSize, title: String) throws -> Data {
         let data = NSMutableData()
         var box = CGRect(origin: .zero, size: paper)
         guard let consumer = CGDataConsumer(data: data),
@@ -119,25 +89,66 @@ nonisolated struct PageExport: Sendable {
         return data as Data
     }
 
+    func color(_ color: Color) -> CGColor { color.resolve(in: EnvironmentValues()).cgColor }
+
+    /// An empty sheet with its grain and printed lines.
+    func drawPaper(_ sheet: Page.Sheet, in context: CGContext) {
+        let height = sheet.height
+        let area = CGRect(x: 0, y: 0, width: page.size.width, height: height)
+        paper.draw(in: context, height: height)
+        if let grain = Material3D.grainTile {
+            context.saveGState()
+            context.clip(to: area)
+            context.draw(grain, in: CGRect(x: 0, y: 0, width: 190, height: 190), byTiling: true)
+            context.restoreGState()
+        }
+        for line in paper.lines(first: page.printedLine(on: sheet), step: page.lineSpacing, height: height) { context.draw(line) }
+        if isMarked, !inkOnly { drawMark(height: height, in: context) }
+    }
+
+    /// What the mark takes up at the foot of a sheet.
+    static let markRoom = 48.0
+
+    /// Where the mark stands on a sheet: below any frame, clear of the writing.
+    func markPlace(height: Double) -> CGRect {
+        let line = markLine, size = CTLineGetBoundsWithOptions(line, .useOpticalBounds)
+        let width = size.width + 28, tall = 40.0
+        return CGRect(x: (page.size.width - width) / 2, y: height - tall - 8, width: width, height: tall)
+    }
+
+    private var markLine: CTLine {
+        let font = CTFontCreateUIFontForLanguage(.system, 25, nil) ?? CTFontCreateWithName("Helvetica" as CFString, 25, nil)
+        let text = NSAttributedString(string: Self.mark, attributes: [
+            .init(kCTFontAttributeName as String): font, .init(kCTForegroundColorAttributeName as String): CGColor(srgbRed: 0.33, green: 0.31, blue: 0.27, alpha: 1)
+        ])
+        return CTLineCreateWithAttributedString(text)
+    }
+
+    private func drawMark(height: Double, in context: CGContext) {
+        let place = markPlace(height: height), line = markLine
+        context.saveGState()
+        defer { context.restoreGState() }
+        // On a printed sheet, or where the frame is close to the edge, it gets a small clean label, so that it can be read.
+        if paper.pattern != nil || paper.photo != nil || paper.ruling != nil || paper.border != nil && PageSize.closeness(height: height) < 1 {
+            context.setFillColor(color(paper.colors.bottom))
+            context.addPath(CGPath(roundedRect: place, cornerWidth: place.height / 2, cornerHeight: place.height / 2, transform: nil))
+            context.fillPath()
+        }
+        // The page's y points down, letters are drawn with y pointing up.
+        context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+        context.textPosition = CGPoint(x: place.minX + 14, y: place.midY + 8.5)
+        CTLineDraw(line, context)
+    }
+
     /// Draws one sheet with its top left corner at zero and y pointing down.
-    private func draw(_ sheet: Sheet, in context: CGContext) {
+    private func draw(_ sheet: Page.Sheet, in context: CGContext) {
         let area = CGRect(x: 0, y: 0, width: page.size.width, height: sheet.height)
-        func color(_ color: Color) -> CGColor { color.resolve(in: EnvironmentValues()).cgColor }
         context.saveGState()
         defer { context.restoreGState() }
         context.clip(to: area)
 
         if !inkOnly {
-            paper.draw(in: context, height: area.height)
-            if let grain = Material3D.grainTile {
-                context.saveGState()
-                context.clip(to: area)
-                context.draw(grain, in: CGRect(x: 0, y: 0, width: 190, height: 190), byTiling: true)
-                context.restoreGState()
-            }
-            if let first = page.firstPrintedLine {
-                for line in paper.lines(first: first, step: page.lineSpacing, height: area.height) { context.draw(line) }
-            }
+            drawPaper(sheet, in: context)
         }
         context.saveGState()
         context.translateBy(x: 0, y: -sheet.top)
@@ -148,11 +159,25 @@ nonisolated struct PageExport: Sendable {
             context.fillPath()
         }
         context.setBlendMode(.normal)
-        context.setFillColor(color(ink.color))
-        for (stroke, shape) in zip(page.strokes, drawing.strokes) where sheet.rows.contains(stroke.row) {
-            context.addPath(shape.cgPath)
-            context.fillPath()
-        }
+        let strokes = page.strokes.indices.filter { sheet.rows.contains(page.strokes[$0].row) }
+        for (own, strokes) in Dictionary(grouping: strokes, by: { drawing.ink(of: $0) ?? ink }) { fill(strokes.map { drawing.strokes[$0].cgPath }, ink: own, in: context) }
         context.restoreGState()
+    }
+
+    /// Fills strokes with one ink, or with lead from a pencil.
+    func fill(_ shapes: [CGPath], ink: InkColor, in context: CGContext) {
+        context.saveGState()
+        defer { context.restoreGState() }
+        if drawing.nib.isGrainy, let lead = PencilLead.tile(for: ink), !shapes.isEmpty {
+            for shape in shapes { context.addPath(shape) }
+            context.clip()
+            context.draw(lead, in: CGRect(x: 0, y: 0, width: PencilLead.size, height: PencilLead.size), byTiling: true)
+        } else {
+            context.setFillColor(color(ink.color))
+            for shape in shapes {
+                context.addPath(shape)
+                context.fillPath()
+            }
+        }
     }
 }

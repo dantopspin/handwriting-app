@@ -54,3 +54,27 @@ import Testing
     #expect(CheckedWriter.misread(words, in: ["The", "in", "Calvim", "cycle", "uses", "it"]) == [0, 1])
     #expect(CheckedWriter.misread(words, in: ["Their", "Calvingaleuses", "it"]) == [1, 2, 3])
 }
+
+@Test func wordsAreCrossedOutThroughTheMiddle() throws {
+    let folder = URL(filePath: #filePath).appending(path: "../../../../Hands").standardized
+    let hand = try JSONDecoder().decode(Hand.self, from: Data(contentsOf: folder.appending(path: "easy.json")))
+    let text = "One two three four five six seven eight nine ten eleven twelve"
+    let plain = Composer().compose(text, in: hand, seed: 1)
+    let page = Composer().compose(text, in: hand, marks: [Mark(.crossOut, words: 2...2), Mark(.underline, words: 2...2)], seed: 1)
+    // The writing stays where it was, and the word can still be found and tapped.
+    #expect(page.strokes.filter { $0.word != PlacedStroke.noWord }.map(\.points) == plain.strokes.map(\.points))
+    #expect(page.wordBoxes == plain.wordBoxes)
+    let lines = page.strokes.filter { $0.word == PlacedStroke.noWord }, box = try #require(page.wordBoxes.first { $0.word == 2 })
+    #expect(lines.count == 2)
+    let through = lines.filter { line in line.points.allSatisfy { $0.y < page.baselines[box.row] && $0.y > page.baselines[box.row] - page.xHeight } }
+    #expect(through.count == 1)
+    #expect(through[0].points.first!.x < box.frame.minX && through[0].points.last!.x > box.frame.maxX)
+}
+
+@Test func crossingOutIsSavedWithThePage() throws {
+    var marks = [Mark(.underline, words: 0...1)]
+    marks.toggle(.crossOut, on: 1...2)
+    #expect(try JSONDecoder().decode([Mark].self, from: JSONEncoder().encode(marks)) == marks)
+    marks.toggle(.crossOut, on: 1...2)
+    #expect(marks == [Mark(.underline, words: 0...1)])
+}

@@ -13,12 +13,20 @@ extension Array where Element == Mark {
         Highlighter.allCases.first { cover(words, with: .highlight($0)) }
     }
 
-    /// Adds a mark to the words, or takes it away when all of them have it. A word has one highlighter colour.
+    /// The color of their own that all these words share.
+    public func ink(on words: ClosedRange<Int>) -> String? {
+        lazy.compactMap { if case .ink(let name) = $0.kind { name } else { nil } }.first { cover(words, with: .ink($0)) }
+    }
+
+    /// Adds a mark to the words, or takes it away when all of them have it. A word has one highlighter colour, and one ink.
     public mutating func toggle(_ kind: Mark.Kind, on words: ClosedRange<Int>) {
         var marked = wordsByKind
         let isRemoving = cover(words, with: kind)
         if case .highlight = kind {
             for color in Highlighter.allCases { marked[.highlight(color)]?.subtract(words) }
+        }
+        if case .ink = kind {
+            for other in marked.keys { if case .ink = other { marked[other]?.subtract(words) } }
         }
         if isRemoving { marked[kind]?.subtract(words) } else { marked[kind, default: []].formUnion(words) }
         self = Self.ranges(marked)
@@ -41,7 +49,8 @@ extension Array where Element == Mark {
     }
 
     private static func ranges(_ marked: [Mark.Kind: Set<Int>]) -> [Mark] {
-        let kinds: [Mark.Kind] = [.bold, .underline] + Highlighter.allCases.map { .highlight($0) }
+        let kinds: [Mark.Kind] = [.bold, .underline, .crossOut] + Highlighter.allCases.map { .highlight($0) }
+            + marked.keys.compactMap { if case .ink(let name) = $0 { name } else { nil } }.sorted().map { .ink($0) }
         return kinds.flatMap { kind in
             marked[kind, default: []].sorted().reduce(into: [Mark]()) { marks, word in
                 if let last = marks.last, last.words.upperBound + 1 == word {
@@ -95,8 +104,8 @@ extension Page {
             }
         }
         return edges.sorted { $0.key < $1.key }.map { word, edge in
-            WordBox(word: word, row: edge.row, frame: CGRect(x: edge.left, y: baselines[edge.row] - 2.1 * xHeight,
-                                                             width: edge.right - edge.left, height: 3 * xHeight))
+            WordBox(word: word, row: edge.row, frame: CGRect(x: edge.left, y: baselines[edge.row] - 2.1 * xHeight * size(of: edge.row),
+                                                             width: edge.right - edge.left, height: 3 * xHeight * size(of: edge.row)))
         }
     }
 }

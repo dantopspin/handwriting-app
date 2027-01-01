@@ -192,7 +192,7 @@ extension [Block] {
     public var words: [String] {
         flatMap { block -> [String] in
             switch block {
-            case .text(let text): text.split(whereSeparator: \.isWhitespace).map(String.init)
+            case .text(let text, _): text.split(whereSeparator: \.isWhitespace).map(String.init)
             case .formula: []
             case .table(let table): table.rows.flatMap { $0 }.flatMap { $0.split(whereSeparator: \.isWhitespace).map(String.init) }
             }

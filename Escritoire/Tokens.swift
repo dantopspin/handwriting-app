@@ -51,23 +51,23 @@ enum Brand {
 
     enum Colors {
         /// Behind lists.
-        static let ground = Color(light: 0xF6F6F8, dark: 0x17181C)
+        static let ground = Color(light: 0xF2F2F6, dark: 0x141416)
         /// Cards and rows.
-        static let surface = Color(light: 0xFFFFFF, dark: 0x26272C)
+        static let surface = Color(light: 0xFFFFFF, dark: 0x242428)
         /// Sunken areas.
-        static let well = Color(light: 0xE6E6EB, dark: 0x141519)
+        static let well = Color(light: 0xE3E3E9, dark: 0x0C0C0E)
         /// Main text.
-        static let text = Color(light: 0x000000, dark: 0xFFFFFF)
+        static let text = Color(light: 0x1D1D1F, dark: 0xFFFFFF)
         /// Second text.
-        static let textQuiet = Color(light: 0x5A5B63, dark: 0xA9AAB3)
+        static let textQuiet = Color(light: 0x63636A, dark: 0xA9A9B2)
         /// Lines between rows.
         static let separator = Color(light: 0xDCDCE1, dark: 0x3B3C43)
         /// What you can tap.
-        static let action = Color(light: 0x1F3F7F, dark: 0xA9C1F5)
+        static let action = Color(light: 0x1B55C4, dark: 0x8FB4FF)
         /// Text on the main button.
-        static let onAction = Color(light: 0xFFFFFF, dark: 0x0E1B3A)
+        static let onAction = Color(light: 0xFFFFFF, dark: 0x0B1E47)
         /// Chosen words, always on paper.
-        static let selection = Color(light: 0x1F3F7F, dark: 0x1F3F7F)
+        static let selection = Color(light: 0x1B55C4, dark: 0x1B55C4)
         /// Lines of a table being typed, on paper.
         static let paperLine = Color(light: 0xC9CDD8, dark: 0xC9CDD8)
         /// Small buttons on paper.
@@ -80,12 +80,12 @@ enum Brand {
         static let keyDigit = Color(light: 0xFFFFFF, dark: 0x5C5D64)
         /// Sign keys.
         static let keySign = Color(light: 0xEEF2FB, dark: 0x3A4254)
-        /// Wood, average tone.
-        static let desk = Color(light: 0xDDCFB6, dark: 0x443121)
-        /// Text on wood.
-        static let onDesk = Color(light: 0x2B1F12, dark: 0xFFFFFF)
-        /// Second text on wood.
-        static let onDeskQuiet = Color(light: 0x46341F, dark: 0xF6F1E9)
+        /// The foot of a screen, under the letters.
+        static let desk = Color(light: 0xECE9E3, dark: 0x1C1B1A)
+        /// Text beside the letters.
+        static let onDesk = Color(light: 0x1D1D1F, dark: 0xFFFFFF)
+        /// Second text beside the letters.
+        static let onDeskQuiet = Color(light: 0x5F5F65, dark: 0xB4B2AE)
     }
 
     enum Inks {
@@ -190,15 +190,15 @@ enum Brand {
         /// Every size grows with the reader's text size.
         var font: Font {
             switch self {
-            case .title: .system(.title, design: .serif, weight: .semibold)
-            case .heading: .system(.title2, design: .serif, weight: .semibold)
-            case .label: .system(.title3, design: .serif, weight: .semibold)
-            case .name: .system(.headline, design: .serif, weight: .semibold)
-            case .voice: .system(.body, design: .serif, weight: .regular).italic()
+            case .title: .system(.title, design: .default, weight: .bold)
+            case .heading: .system(.title2, design: .default, weight: .bold)
+            case .label: .system(.headline, design: .default, weight: .semibold)
+            case .name: .system(.headline, design: .default, weight: .semibold)
+            case .voice: .system(.body, design: .default, weight: .regular).italic()
             case .body: .system(.body, design: .default, weight: .regular)
             case .note: .system(.subheadline, design: .default, weight: .regular)
             case .fine: .system(.footnote, design: .default, weight: .regular)
-            case .display: .system(.largeTitle, design: .serif, weight: .semibold) // BrandType draws it at 40 points
+            case .display: .system(.largeTitle, weight: .bold) // BrandType draws it at 34 points
             }
         }
     }
@@ -206,10 +206,10 @@ enum Brand {
 
 private struct BrandType: ViewModifier {
     let type: Brand.Text
-    @ScaledMetric(relativeTo: .largeTitle) private var display: CGFloat = 40
+    @ScaledMetric(relativeTo: .largeTitle) private var display: CGFloat = 34
 
     func body(content: Content) -> some View {
-        content.font(type == .display ? .system(size: display, weight: .semibold, design: .serif) : type.font)
+        content.font(type == .display ? .system(size: display, weight: .bold) : type.font)
     }
 }
 

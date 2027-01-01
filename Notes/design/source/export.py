@@ -8,7 +8,7 @@ J={"$description":"Design tokens. 1 px here is 1 pt on iPhone. The app name and 
 "brand":{"$description":"Not decided yet. Nothing else depends on these.","$extensions":{"app":{"name":None,"logo":None,"ornament":"ampersand, temporary"}}},
 "space":{k:D(px(v),f'{a}. {b}.') for k,v,a,b in tok.SPACE},"radius":{k:D(px(v),d) for k,v,d in tok.RAD},"size":{k:D(px(v),d) for k,v,d in tok.SIZE},
 "color":{"light":{k:col(l,d) for k,l,_,d in tok.COLOR},"dark":{k:col(x,d) for k,_,x,d in tok.COLOR}},
-"ink":{k:col(c) for k,c in tok.INK},"paper":{k:{"top":col(a),"bottom":col(b)} for k,a,b in tok.PAPER},"cloth":{k:{"light":col(a),"shade":col(b)} for k,a,b in tok.CLOTH},"material":{k:col(c) for k,c in tok.METAL},
+"ink":{k:col(c) for k,c in tok.INK},"paper":{k:{"top":col(a),"bottom":col(b)} for k,a,b in tok.PAPER},"highlighter":{k:col(c,"Drawn under the ink, multiplied with the paper") for k,c in tok.HIGHLIGHTER},"cloth":{k:{"light":col(a),"shade":col(b)} for k,a,b in tok.CLOTH},"material":{k:col(c) for k,c in tok.METAL},
 "type":{t[0]:{"$description":t[7],"$extensions":{"app":{"design":"New York" if t[1]=='serif' else "SF Pro","textStyle":t[6],"italic":bool(t[5])}},"$type":"typography","$value":{"fontFamily":"New York" if t[1]=='serif' else "SF Pro","fontSize":{"value":t[2],"unit":"px"},"fontWeight":t[4],"letterSpacing":{"value":0,"unit":"px"},"lineHeight":round(t[3]/t[2],3)}} for t in tok.TYPE},
 "depth":{d[0]:shadow(d) for d in tok.DEPTH},"motion":{k:{"$type":"duration","$value":{"value":v,"unit":"s"},"$description":d} for k,v,d in tok.MOTION}}
 json.dump(J,open(R+'/tokens.json','w'),indent=2,ensure_ascii=False)
@@ -26,7 +26,8 @@ o+=''.join(f'        /// {d}.\n        static let {k}: CGFloat = {v}\n' for k,v,
 o+=''.join(f'        /// {d}.\n        static let {k}: CGFloat = {v}\n' for k,v,d in tok.SIZE)+'    }\n\n    enum Colors {\n'
 o+=''.join(f'        /// {d}.\n        static let {k} = Color(light: {h(l)}, dark: {h(x)})\n' for k,l,x,d in tok.COLOR)+'    }\n\n    enum Inks {\n'
 o+=''.join(f'        static let {k} = Color(hex: {h(c)})\n' for k,c in tok.INK)+'    }\n\n    /// Top and bottom of each sheet of paper.\n    enum Papers {\n'
-o+=''.join(f'        static let {k} = [Color(hex: {h(a)}), Color(hex: {h(b)})]\n' for k,a,b in tok.PAPER)+'    }\n\n    /// Lit and shaded cloth behind an occasion.\n    enum Cloths {\n'
+o+=''.join(f'        static let {k} = [Color(hex: {h(a)}), Color(hex: {h(b)})]\n' for k,a,b in tok.PAPER)+'    }\n\n    /// Drawn under the ink and multiplied with the paper.\n    nonisolated enum Highlighters {\n'
+o+=''.join(f'        static let {k} = Color(hex: {h(c)})\n' for k,c in tok.HIGHLIGHTER)+'    }\n\n    /// Lit and shaded cloth behind an occasion.\n    enum Cloths {\n'
 o+=''.join(f'        static let {k} = [Color(hex: {h(a)}), Color(hex: {h(b)})]\n' for k,a,b in tok.CLOTH)+'    }\n\n    enum Materials {\n'
 o+=''.join(f'        static let {k} = Color(hex: {h(c)})\n' for k,c in tok.METAL)+'    }\n\n    enum Motion {\n'
 o+=''.join(f'        /// {d}.\n        static let {k} = Animation.smooth(duration: {v})\n' for k,v,d in tok.MOTION)+'        /// Used instead of all of the above when Reduce Motion is on.\n        static let reduced = Animation.easeOut(duration: 0.2)\n    }\n\n    enum Depth {\n'
@@ -49,11 +50,11 @@ o+='''
         var font: Font {
             switch self {
 '''
-wt={400:'.regular',600:'.semibold'}
+wt={400:'.regular',600:'.semibold',700:'.bold'}
 for t in tok.TYPE:
     if t[0]=='display': continue
     o+=f'            case .{t[0]}: .system(.{t[6]}, design: {".serif" if t[1]=="serif" else ".default"}, weight: {wt[t[4]]}){".italic()" if t[5] else ""}\n'
-o+='''            case .display: .system(.largeTitle, design: .serif, weight: .semibold) // BrandType draws it at 40 points
+o+='''            case .display: .system(.largeTitle, weight: .bold) // BrandType draws it at 34 points
             }
         }
     }
@@ -61,10 +62,10 @@ o+='''            case .display: .system(.largeTitle, design: .serif, weight: .s
 
 private struct BrandType: ViewModifier {
     let type: Brand.Type
-    @ScaledMetric(relativeTo: .largeTitle) private var display: CGFloat = 40
+    @ScaledMetric(relativeTo: .largeTitle) private var display: CGFloat = 34
 
     func body(content: Content) -> some View {
-        content.font(type == .display ? .system(size: display, weight: .semibold, design: .serif) : type.font)
+        content.font(type == .display ? .system(size: display, weight: .bold) : type.font)
     }
 }
 
@@ -78,7 +79,7 @@ extension View {
     }
 }
 
-extension Color {
+nonisolated extension Color {
     init(hex: UInt32) {
         self.init(uiColor: UIColor(hex: hex))
     }
@@ -88,7 +89,7 @@ extension Color {
     }
 }
 
-private extension UIColor {
+nonisolated private extension UIColor {
     convenience init(hex: UInt32) {
         self.init(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
     }

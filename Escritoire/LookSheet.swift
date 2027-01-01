@@ -1,0 +1,78 @@
+import SwiftUI
+
+/// What a page looks like: the handwriting, the ink and the paper, in one panel under the page.
+enum Look: String, CaseIterable, Identifiable {
+    case hand, ink, paper
+    var id: Self { self }
+
+    var name: LocalizedStringKey {
+        switch self {
+        case .hand: "Hand"
+        case .ink: "Ink"
+        case .paper: "Paper"
+        }
+    }
+}
+
+struct LookSheet: View {
+    @Bindable var letter: Letter
+    @Binding var look: Look
+    let chooseHand: (HandChoice) -> Void
+    let choosePaper: (Paper) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                switch look {
+                case .hand: HandSheet(letter: letter, choose: chooseHand)
+                case .ink: PenSheet(letter: letter)
+                case .paper: PapersSheet(letter: letter, choose: choosePaper)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(Brand.Colors.ground)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Picker("Look of the page", selection: $look) {
+                        ForEach(Look.allCases) { Text($0.name).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 228)
+                }
+                DoneItem { dismiss() }
+            }
+        }
+        .presentationDetents([.custom(Panel.Long.self), .large])
+        .presentationBackgroundInteraction(.enabled(upThrough: .custom(Panel.Long.self)))
+        // A drag moves the list. The bar on top makes the panel taller.
+        .presentationContentInteraction(.scrolls)
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Brand.Colors.ground)
+    }
+}
+
+/// The three buttons that open the panel. Each shows what is chosen now.
+struct LookTools: View {
+    let letter: Letter
+    let open: (Look) -> Void
+
+    var body: some View {
+        tool(.hand, letter.hand.name) {
+            HandLine(text: "hello", hand: letter.hand, ink: letter.ink, color: Brand.Colors.text).frame(width: 46, height: 24)
+        }
+        tool(.ink, "\(letter.pen.name), \(letter.ink.name)") {
+            Circle().fill(letter.ink.color).frame(width: 22, height: 22).overlay { Circle().strokeBorder(Brand.Colors.surface, lineWidth: 1) }
+        }
+        tool(.paper, letter.paper.name) {
+            PaperSheet(paper: letter.paper, isSample: true, radius: Brand.Radius.paper).frame(width: 20, height: 24)
+        }
+    }
+
+    private func tool(_ look: Look, _ now: String, @ViewBuilder picture: () -> some View) -> some View {
+        Button { open(look) } label: { ToolLabel(name: look.name, picture: picture) }
+            .buttonStyle(ToolStyle())
+            .accessibilityValue(now)
+    }
+}

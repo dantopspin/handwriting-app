@@ -11,11 +11,40 @@ nonisolated struct PagePart: Codable, Identifiable, Equatable {
 
     var id = UUID()
     var content: Content
+    /// Titles and alignment of the lines of a text. Nil when all of them are plain, as on older pages.
+    private(set) var lines: [LineStyle]?
+
+    init(content: Content) { self.content = content }
+
+    /// A text with its titles and alignment.
+    var styled: StyledText {
+        get { StyledText(text, styles: lines ?? []) }
+        set {
+            content = .text(newValue.text)
+            lines = newValue.styles.isEmpty ? nil : newValue.styles
+        }
+    }
+
+    /// Gives lines that were joined to the end of this text their styles back.
+    mutating func restyleEnd(_ styles: [LineStyle], of count: Int) {
+        guard styles.contains(where: { $0 != .plain }) else { return }
+        styled.setLastStyles(styles, of: count)
+    }
 
     var text: String {
         get { if case .text(let text) = content { text } else { "" } }
-        set { content = .text(newValue) }
+        set { if isText { styled.setText(newValue) } else { content = .text(newValue) } }
     }
+
+    /// The styles from the line this much text ends on.
+    fileprivate func styles(from before: Substring) -> [LineStyle] {
+        var styles = Array((lines ?? []).dropFirst(before.count { $0.isNewline }))
+        // The sheet begins above the cut.
+        if !styles.isEmpty { styles[0].startsPage = false }
+        return styles
+    }
+
+    fileprivate func startsPage(after before: Substring) -> Bool { styled.style(of: before.count { $0.isNewline }).startsPage }
 
     var math: MathLine {
         get { if case .formula(let line) = content { line } else { MathLine() } }
@@ -42,7 +71,8 @@ nonisolated struct PagePart: Codable, Identifiable, Equatable {
     var block: Block? {
         switch content {
         case .text(let text):
-            return text.contains { !$0.isWhitespace } ? .text(Hand.penText(text)) : nil
+            // A new page counts, even with nothing written on it yet.
+            return text.contains { !$0.isWhitespace } || lines?.contains(where: \.startsPage) == true ? .text(Hand.penText(text), styles: lines ?? []) : nil
         case .formula(let line):
             return line.items.isEmpty ? nil : .formula(line.formula)
         case .table(let table):
@@ -75,10 +105,13 @@ nonisolated extension [PagePart] {
         let cut = text.index(text.startIndex, offsetBy: Swift.min(offset ?? text.count, text.count))
         var before = text[..<cut], after = text[cut...]
         // The new part has lines of its own.
-        if before.last?.isNewline == true { before.removeLast() }
-        if after.first?.isNewline == true { after.removeFirst() }
+        if before.last?.isNewline == true, !self[index].startsPage(after: before) { before.removeLast() }
+        var styles = self[index].styles(from: text[..<cut])
+        if after.first?.isNewline == true { after.removeFirst(); styles = [LineStyle](styles.dropFirst()) }
         self[index].text = String(before)
-        insert(contentsOf: [new, PagePart(content: .text(String(after)))], at: index + 1)
+        var below = PagePart(content: .text(String(after)))
+        below.styled = StyledText(below.text, styles: styles)
+        insert(contentsOf: [new, below], at: index + 1)
         return new
     }
 
@@ -93,7 +126,7 @@ nonisolated extension [PagePart] {
         }
         let text = self[index].text
         let cut = text.index(text.startIndex, offsetBy: self[index].id == id ? Swift.min(offset ?? text.count, text.count) : (id == nil ? text.count : 0))
-        let after = String(text[cut...])
+        let after = String(text[cut...]), styles = self[index].styles(from: text[..<cut])
         func join(_ one: String, _ two: String) -> String {
             one + (one.isEmpty || two.isEmpty || one.last!.isWhitespace || two.first!.isWhitespace ? "" : "\n") + two
         }
@@ -109,7 +142,17 @@ nonisolated extension [PagePart] {
         if !self[index].isText { index += 1; insert(PagePart(content: .text("")), at: index) }
         let end = self[index].text.count
         self[index].text = join(self[index].text, after)
+        if !after.isEmpty { self[index].restyleEnd(styles, of: after.count { $0.isNewline } + 1) }
         return (self[index].id, end)
+    }
+
+    /// What follows the cursor begins a new sheet. Returns where to go on typing.
+    mutating func startPage(in id: UUID?, at offset: Int?) -> (id: UUID, offset: Int)? {
+        // An empty text adds nothing, but finds or makes the place.
+        guard let place = insert([.text("")], in: id, at: offset), let index = firstIndex(where: { $0.id == place.id }) else { return nil }
+        // The page is at its beginning already.
+        if index == 0, place.offset == 0 { return place }
+        return (place.id, self[index].styled.startPage(at: place.offset))
     }
 
     /// Takes a part out, and joins the texts around it. Returns the text to go on typing in, and where.
@@ -120,8 +163,9 @@ nonisolated extension [PagePart] {
         guard index > 0, self[index - 1].isText else { return self[0].isText ? (self[0].id, 0) : nil }
         let offset = self[index - 1].text.count
         if index < count, self[index].isText {
-            let after = remove(at: index).text
+            let below = remove(at: index), after = below.text
             self[index - 1].text += (after.isEmpty || offset == 0 ? "" : "\n") + after
+            if !after.isEmpty { self[index - 1].restyleEnd(below.lines ?? [], of: after.count { $0.isNewline } + 1) }
         }
         return (self[index - 1].id, offset)
     }

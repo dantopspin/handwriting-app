@@ -5,6 +5,7 @@ import SwiftUI
 /// One page: type the words, then watch them being written.
 struct LetterView: View {
     @Bindable var letter: Letter
+    var start = PageStart.text
     @Environment(HandStore.self) private var hands
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
@@ -24,11 +25,18 @@ struct LetterView: View {
     /// The words before the text was changed, so that marks can follow them.
     @State private var wordsBefore: [String] = []
     @AppStorage("hasMarked") private var hasMarked = false
-    @State private var isChoosingPen = false
-    @State private var isChoosingHand = false
-    @State private var isChoosingPaper = false
+    @State private var isChoosing = false
+    @State private var look = Look.hand
     @State private var isSharing = false
+    /// The names are asked for once the share sheet has gone.
+    @State private var wantsCards = false
+    @State private var isMakingCards = false
     @State private var prepared: Prepared?
+    /// How the page was before each change, the latest last, and how it is now.
+    @State private var history: [Letter.Version] = []
+    @State private var known: Letter.Version?
+    /// When the last change was one that goes on: a pull of the slider, or a finger in the color picker.
+    @State private var pulled: Date?
 
     /// A page checked ahead of time, while the user is still typing.
     private struct Prepared {
@@ -48,54 +56,79 @@ struct LetterView: View {
 
     var body: some View {
         Group {
-            if isEditing { PageEditor(letter: letter, prepare: { prepare() }, name: { typedTitle = $0 }, finish: finishTyping) } else { page }
+            if isEditing {
+                PageEditor(letter: letter, drawing: drawing, start: start, isChoosing: isChoosing, marks: { letter.marks.moved(from: wordsBefore, to: words) },
+                           prepare: { prepare() }, name: { typedTitle = $0 }, openLook: open, finish: finishTyping)
+            } else { page }
         }
         .deskBackground()
-        .navigationTitle(!letter.hasText ? "New page" : isEditing ? typedTitle ?? letter.title : letter.title)
+        .navigationTitle(!letter.hasText ? "New letter" : isEditing ? typedTitle ?? letter.title : letter.title)
+        // The page begins with the name already.
+        .toolbar { ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) } }
+        .toolbarBackground(.hidden, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) { if !isEditing && !isChoosing { bar } }
         .sensoryFeedback(.selection, trigger: selection) { _, new in new != nil }
         .toolbar {
             if !isEditing {
+                if !history.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Undo", systemImage: "arrow.uturn.backward", action: undo)
+                    }
+                    if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Save or share", systemImage: "paperplane") {
+                    Button("Send") {
                         selection = nil
                         closePanels()
                         isSharing = true
                     }
+                    .fontWeight(.semibold)
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .accessibilityHint("As a film, a picture or on paper")
                     .disabled(drawing == nil || isChecking && !isCheckingBehind)
                 }
             }
         }
-        .sheet(isPresented: $isSharing) {
-            if let drawing { ShareSheet(title: letter.title, drawing: drawing, ink: letter.ink, paper: letter.paper) }
+        .fullScreenCover(isPresented: $isSharing, onDismiss: {
+            if wantsCards { wantsCards = false; isMakingCards = true }
+        }) {
+            if let drawing {
+                SendView(letter: letter, drawing: drawing) {
+                    wantsCards = true
+                    isSharing = false
+                }
+            }
         }
-        .sheet(isPresented: $isChoosingPen) { PenSheet(letter: letter) }
-        .sheet(isPresented: $isChoosingHand) { HandSheet(letter: letter, choose: choose) }
-        .sheet(isPresented: $isChoosingPaper) { PapersSheet(letter: letter, choose: choose) }
+        .fullScreenCover(isPresented: $isMakingCards) { CardsView(letter: letter) }
+        .sheet(isPresented: $isChoosing) { LookSheet(letter: letter, look: $look, chooseHand: choose, choosePaper: choose) }
         .onAppear {
+            if known == nil { known = letter.version }
             guard drawing == nil, !isEditing else { return }
             // A ready text is not written yet.
             if letter.hasText, letter.modelContext != nil { redraw() } else { isEditing = true }
         }
         .onDisappear { job?.cancel(); prepared?.result.cancel(); save() }
-        .onChange(of: letter.ink) { save() }
-        .onChange(of: letter.pen) { save(); redraw() }
-        .onChange(of: letter.neatness) { save(); redraw(thenCheck: true) }
+        .onChange(of: letter.ink) { remember(); save() }
+        .onChange(of: letter.pen) { remember(); save(); redraw() }
+        .onChange(of: letter.size) { if remember() { save(); redraw(thenCheck: true) } }
+        .onChange(of: letter.neatness) { if remember() { save(); redraw(thenCheck: true) } }
         .onChange(of: scenePhase) { if scenePhase != .active { save() } }
         .onChange(of: hands.revision) { if letter.hand == .mine, !isEditing { redraw(thenCheck: true) } }
     }
 
     // MARK: Typing
 
-    private func finishTyping() {
+    private func finishTyping(written: PageDrawing?) {
         isEditing = false
-        drawing = nil
+        drawing = written
         moveMarks()
         letter.lastWritten = .now
-        if letter.modelContext == nil { context.insert(letter) }
+        if letter.modelContext == nil { context.insert(letter); known = letter.version } else { remember() }
         save()
-        write()
+        // What was written while typing only has to be read back.
+        if written != nil { redraw(thenCheck: true) } else { write() }
     }
 
     /// SwiftData also saves by itself, but only now and then, and a page closed before that would lose changes.
@@ -107,59 +140,35 @@ struct LetterView: View {
     // MARK: The written page
 
     private var page: some View {
-        ScrollView {
-            VStack(spacing: 18) {
-                let size = drawing?.page.size ?? CGSize(width: 1000, height: 1180)
-                TimelineView(.animation(paused: started == nil && markingSince == nil)) { timeline in
-                    ZStack {
-                        if let drawing {
-                            PageInk(drawing: drawing, ink: letter.ink, paper: letter.paper,
-                                    time: started.map { timeline.date.timeIntervalSince($0) * pace(drawing.page) },
-                                    marking: markingSince.map { timeline.date.timeIntervalSince($0) * Self.markPace(drawing) })
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                .aspectRatio(size, contentMode: .fit)
-                .background { PaperSheet(paper: letter.paper) }
-                .overlay {
-                    GeometryReader { area in
-                        let scale = area.size.width / size.width
-                        ZStack {
-                            Color.clear
-                            if let drawing, started == nil, !isChecking {
-                                WordSelection(boxes: drawing.boxes, scale: scale, words: $selection)
-                            }
-                        }
-                        .contentShape(.rect)
-                        // On the whole page, so that a word beside a handle can be tapped too.
-                        .onTapGesture { tapped($0, scale: scale) }
+        PageScroll(paper: letter.paper, size: letter.size, page: drawing?.page, below: isChoosing ? Panel.height - 30 : 0) { scale in
+            TimelineView(.animation(paused: started == nil && markingSince == nil)) { timeline in
+                ZStack {
+                    if let drawing {
+                        PageInk(drawing: drawing, ink: letter.ink, paper: letter.paper,
+                                time: started.map { timeline.date.timeIntervalSince($0) * drawing.page.pace },
+                                marking: markingSince.map { timeline.date.timeIntervalSince($0) * Self.markPace(drawing) })
                     }
                 }
-                .coordinateSpace(.named(WordSelection.space))
-                .accessibilityElement()
-                .accessibilityLabel("Your page")
-                .accessibilityValue(spokenPage)
-                .accessibilityHint("Swipe up or down to choose a word")
-                .accessibilityAdjustableAction { chooseNext($0 == .increment ? 1 : -1) }
-                .accessibilityAction(.escape) { selection = nil }
-                status
-                if !hasMarked, drawing != nil, started == nil, !isChecking {
-                    Text("Tap a word to highlight, underline or make it bold.")
-                        .font(.callout)
-                        .foregroundStyle(Brand.Colors.onDeskQuiet)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            ZStack {
+                Color.clear
+                if let drawing, started == nil, !isChecking {
+                    WordSelection(boxes: drawing.boxes, scale: scale, words: $selection)
                 }
             }
-            .padding(.horizontal)
-            .padding(.vertical, 12)
-            // Leaves the page readable above a sheet.
-            .padding(.bottom, isChoosing ? Panel.height - 30 : 0)
+            .contentShape(.rect)
+            // On the whole page, so that a word beside a handle can be tapped too.
+            .onTapGesture { tapped($0, scale: scale) }
+            .coordinateSpace(.named(WordSelection.space))
+            .accessibilityElement()
+            .accessibilityLabel("Your page")
+            .accessibilityValue(spokenPage)
+            .accessibilityHint("Swipe up or down to choose a word")
+            .accessibilityAdjustableAction { chooseNext($0 == .increment ? 1 : -1) }
+            .accessibilityAction(.escape) { selection = nil }
         }
     }
-
-    /// Short notes are written at a natural speed; long pages never take more than 16 seconds.
-    private func pace(_ page: Page) -> Double { max(2.2, page.duration / 16) }
 
     @ViewBuilder private var status: some View {
         Group {
@@ -170,10 +179,6 @@ struct LetterView: View {
                 }
             } else {
                 switch note {
-                case .correct:
-                    Label(letter.blocks.contains { if case .formula = $0 { true } else { false } }
-                          ? "Every word reads back correctly. Check formulas yourself." : "Every word reads back correctly.",
-                          systemImage: "checkmark.circle")
                 case .unchecked:
                     Label("The spelling check couldn’t run.", systemImage: "questionmark.circle")
                 case .hardToRead(let words):
@@ -182,20 +187,33 @@ struct LetterView: View {
                 case .leftOut(let characters):
                     Label("Left out, because the pen can’t write them: \(characters.prefix(8).map(String.init).joined(separator: " "))",
                           systemImage: "exclamationmark.circle")
-                case nil:
+                case .correct, nil:
                     EmptyView()
                 }
             }
         }
-        .font(.callout)
-        .foregroundStyle(Brand.Colors.onDeskQuiet)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .font(.footnote)
+        .foregroundStyle(Brand.Colors.text)
+        .padding(.horizontal, Brand.Space.inset)
+        .padding(.vertical, Brand.Space.pair)
+        .floating(in: .rect(cornerRadius: Brand.Radius.tile))
     }
 
     @ViewBuilder private var bar: some View {
-        Group {
+        VStack(spacing: Brand.Space.pair) {
+            // Words that are all fine need no message.
+            if isChecking && !isCheckingBehind || (note != nil && note != .correct) {
+                status
+            } else if !hasMarked, selection == nil, drawing != nil, started == nil, !isChecking {
+                Text("Tap a word to highlight it, color it or underline it.")
+                    .font(.footnote)
+                    .foregroundStyle(Brand.Colors.text)
+                    .padding(.horizontal, Brand.Space.inset)
+                    .padding(.vertical, Brand.Space.pair)
+                    .floating(in: .rect(cornerRadius: Brand.Radius.tile))
+            }
             if let selection {
-                MarksBar(marks: letter.marks, words: selection, toggle: toggle, rewrite: rewriteSelection)
+                MarksBar(marks: letter.marks, words: selection, pageInk: letter.ink, toggle: toggle, rewrite: rewriteSelection)
             } else {
                 tools
             }
@@ -206,12 +224,11 @@ struct LetterView: View {
         .animation(reduceMotion ? Brand.Motion.reduced : Brand.Motion.change, value: letter.markData)
     }
 
-    private var isChoosing: Bool { isChoosingPen || isChoosingHand || isChoosingPaper }
+    private func closePanels() { isChoosing = false }
 
-    private func closePanels() {
-        isChoosingPen = false
-        isChoosingHand = false
-        isChoosingPaper = false
+    private func open(_ look: Look) {
+        self.look = look
+        isChoosing = true
     }
 
     private var tools: some View {
@@ -221,18 +238,14 @@ struct LetterView: View {
                 started = nil
                 wordsBefore = words
                 isEditing = true
-            } label: { ToolLabel(name: "Text", icon: .Icons.text) }
+            } label: { ToolLabel(name: "Text", symbol: "character.cursor.ibeam") }
                 .accessibilityHint("Changes the text")
-            Button { isChoosingHand = true } label: { ToolLabel(name: "Hand", icon: .Icons.hand) }
-                .accessibilityHint("Chooses a handwriting")
-            Button { isChoosingPaper = true } label: { ToolLabel(name: "Paper", icon: .Icons.paper) }
-                .accessibilityHint("Chooses a paper")
-            Button { isChoosingPen = true } label: { ToolLabel(name: "Pen", icon: .Icons.pen) }
-                .accessibilityHint("Chooses pen and ink")
+            LookTools(letter: letter, open: open)
             Button {
                 letter.seed += 1
+                remember()
                 write()
-            } label: { ToolLabel(name: "Rewrite", icon: .Icons.rewrite) }
+            } label: { ToolLabel(name: "Rewrite", symbol: "arrow.clockwise") }
                 .accessibilityHint("Writes the page again")
         }
         .buttonStyle(ToolStyle())
@@ -270,14 +283,17 @@ struct LetterView: View {
         guard let selection, let page = drawing?.page, page.words.indices.contains(selection.upperBound) else { return letter.text }
         var parts = [page.words[selection].joined(separator: " ")]
         if let color = letter.marks.highlighter(on: selection) { parts.append(String(localized: "highlighted, \(color.rawValue)")) }
+        if let ink = letter.marks.ink(on: selection).flatMap(InkColor.init) { parts.append(ink.name) }
         if letter.marks.cover(selection, with: .underline) { parts.append(String(localized: "underlined")) }
         if letter.marks.cover(selection, with: .bold) { parts.append(String(localized: "bold")) }
+        if letter.marks.cover(selection, with: .crossOut) { parts.append(String(localized: "crossed out")) }
         return parts.joined(separator: ", ")
     }
 
     private func toggle(_ kind: Mark.Kind) {
         guard let selection else { return }
         letter.marks.toggle(kind, on: selection)
+        remember()
         hasMarked = true
         redrawMarks()
     }
@@ -285,6 +301,7 @@ struct LetterView: View {
     private func rewriteSelection() {
         guard let selection else { return }
         for word in selection { letter.attempts[word, default: 0] += 1 }
+        remember()
         // The new writing has not been read back.
         note = nil
         redrawMarks()
@@ -314,18 +331,62 @@ struct LetterView: View {
                                seed: letter.seed, attempts: letter.attempts, nib: letter.pen.nib, after: old)
     }
 
+    // MARK: Undo
+
+    /// Keeps the page as it was before the change that was just made. Returns false when nothing is new, as after undoing.
+    @discardableResult
+    private func remember() -> Bool {
+        // What is being typed becomes one change when it is done.
+        guard !isEditing else { return false }
+        let now = letter.version
+        guard let before = known, before != now else { return false }
+        known = now
+        // One pull of the slider is one change.
+        let isPull = now.differsOnlyInNeatness(from: before) || now.differsOnlyInOwnInk(from: before)
+        let isSamePull = isPull && pulled.map { Date.now.timeIntervalSince($0) < 1.5 } == true
+        pulled = isPull ? .now : nil
+        if !isSamePull { history = history.suffix(49) + [before] }
+        return true
+    }
+
+    private func undo() {
+        guard let before = history.popLast() else { return }
+        let onlyMarks = before.hasSameWriting(as: letter.version)
+        known = before
+        pulled = nil
+        letter.version = before
+        wordsBefore = words
+        // What was said about the page may not be true of this one.
+        note = nil
+        if onlyMarks, !isChecking {
+            redrawMarks()
+        } else {
+            selection = nil
+            save()
+            redraw()
+        }
+    }
+
+    /// The spelling check chooses these, so they are not a change to undo.
+    private func setAttempts(_ attempts: [Int: Int]) {
+        letter.attempts = attempts
+        known?.attempts = attempts
+    }
+
     // MARK: Writing
 
     private func choose(_ hand: HandChoice) {
         guard hand != letter.hand else { return }
         letter.hand = hand
-        write()
+        remember()
+        if !isEditing { write() }
     }
 
     private func choose(_ paper: Paper) {
         guard paper != letter.paper else { return }
         let old = letter.style
         letter.paperID = paper.id
+        remember()
         // Most papers only change what lies under the ink. Borders and lines also move the writing.
         if letter.style == old { save() } else { save(); redraw(thenCheck: true) }
     }
@@ -366,7 +427,7 @@ struct LetterView: View {
                 await play()
             } else {
                 // Checking a long page takes a while. The pen does not wait for it, and unclear words are written again at the end.
-                letter.attempts = [:]
+                setAttempts([:])
                 let new = await makeDrawing()
                 guard !Task.isCancelled else { return }
                 drawing = new
@@ -382,7 +443,7 @@ struct LetterView: View {
     private func play() async {
         guard !reduceMotion, let page = drawing?.page else { return }
         started = .now
-        let end = Date.now + page.duration / pace(page)
+        let end = Date.now + page.duration / page.pace
         // A tap shows the finished page at once.
         while started != nil, .now < end, !Task.isCancelled { try? await Task.sleep(for: .seconds(min(0.1, max(0.01, end.timeIntervalSinceNow)))) }
         if !Task.isCancelled { started = nil }
@@ -408,7 +469,7 @@ struct LetterView: View {
     private func check() async {
         let result = await prepare().value
         guard !Task.isCancelled else { return }
-        letter.attempts = result.attempts
+        setAttempts(result.attempts)
         // The marks go on afterwards: they never move the writing.
         let new = await makeDrawing()
         guard !Task.isCancelled else { return }

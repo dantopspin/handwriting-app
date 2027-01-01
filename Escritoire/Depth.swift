@@ -3,8 +3,7 @@ import SwiftUI
 /// The materials of the app. Light always falls from above; only real objects have depth.
 enum Material3D {
     static func screen(_ scheme: ColorScheme) -> LinearGradient {
-        scheme == .dark ? gradient(Color(white: 0.118), Color(red: 0.075, green: 0.078, blue: 0.09))
-            : gradient(Color(white: 0.984), Color(red: 0.945, green: 0.945, blue: 0.957))
+        gradient(Brand.Colors.ground, Brand.Colors.desk)
     }
 
     static func gradient(_ top: Color, _ bottom: Color) -> LinearGradient {
@@ -50,29 +49,19 @@ struct PaperSheet: View {
     var paper = Paper.named("ivory") ?? .blank
     var isSample = false
     var radius = 3.0
+    /// Without a shadow it is not a sheet lying somewhere, but the ground itself.
+    var hasShadow = true
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius)
         PaperFace(paper: paper, isSample: isSample)
+            .overlay { Material3D.grain.resizable(resizingMode: .tile) }
+            .overlay { if scheme == .dark { Color(red: 0.42, green: 0.3, blue: 0.08).opacity(0.1) } }
+            // All of it at once, or the grain may stay behind when the keyboard changes the height of the page.
             .clipShape(shape)
-            .overlay { Material3D.grain.resizable(resizingMode: .tile).clipShape(shape) }
-            .overlay { if scheme == .dark { shape.fill(Color(red: 0.42, green: 0.3, blue: 0.08).opacity(0.1)) } }
-            .shadow(color: .black.opacity(scheme == .dark ? 0.5 : 0.14), radius: 1, y: 1)
-            .shadow(color: .black.opacity(scheme == .dark ? 0.4 : 0.1), radius: 11, y: 9)
-    }
-}
-
-/// Two more sheets lying under the top one.
-struct PaperStack: View {
-    var paper = Occasion.thankYou.paper
-
-    var body: some View {
-        ZStack {
-            PaperSheet(paper: paper.plain).padding(8).rotationEffect(.degrees(1.9)).offset(y: 5)
-            PaperSheet(paper: paper.plain).padding(5).rotationEffect(.degrees(-1.1)).offset(y: 4)
-            PaperSheet(paper: paper)
-        }
+            .shadow(color: .black.opacity(!hasShadow ? 0 : scheme == .dark ? 0.5 : 0.14), radius: 1, y: 1)
+            .shadow(color: .black.opacity(!hasShadow ? 0 : scheme == .dark ? 0.4 : 0.1), radius: 11, y: 9)
     }
 }
 
@@ -141,31 +130,21 @@ struct SideBySide<Content: View>: View {
 
 /// The one main button of a screen.
 struct MainButtonStyle: ButtonStyle {
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let dark = scheme == .dark
-        let top = dark ? Color(red: 0.702, green: 0.788, blue: 0.973) : Color(red: 0.161, green: 0.294, blue: 0.565)
         configuration.label
             .font(Brand.Text.label.font)
             .multilineTextAlignment(.center)
             .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-            .foregroundStyle(!isEnabled ? AnyShapeStyle(Brand.Colors.textQuiet) : AnyShapeStyle(dark ? InkColor.blueBlack.color : .white))
+            .foregroundStyle(isEnabled ? Brand.Colors.onAction : Brand.Colors.textQuiet)
             .padding(.vertical, Brand.Space.item)
             .padding(.horizontal, 20)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background {
-                if isEnabled {
-                    Capsule().fill(Material3D.gradient(top, .accentColor).shadow(.inner(color: .white.opacity(0.3), radius: 0.5, y: 0.5)))
-                        .shadow(color: .black.opacity(dark ? 0.35 : 0.18), radius: 5, y: 4)
-                } else {
-                    Capsule().fill(Brand.Colors.surface.opacity(0.6))
-                }
-            }
-            .brightness(configuration.isPressed ? -0.06 : 0)
+            .frame(maxWidth: .infinity, minHeight: Brand.Size.button)
+            .background(isEnabled ? Brand.Colors.action : Brand.Colors.well, in: .capsule)
+            .opacity(configuration.isPressed ? 0.8 : 1)
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+            .animation(Brand.Motion.tap, value: configuration.isPressed)
             .contentShape(.capsule)
     }
 }

@@ -1,17 +1,31 @@
 import HandwritingEngine
 import SwiftUI
 
-/// The page while it is being typed: text, with formulas and tables between it.
+/// How a new page begins.
+enum PageStart: Hashable { case text, photo, file }
+
+/// The page while it is being typed: in ink right away, or as text with formulas and tables between it.
 struct PageEditor: View {
     @Bindable var letter: Letter
     let prepare: () -> Void
     /// Told what the page is called after every change.
     let name: (String) -> Void
-    let finish: () -> Void
+    /// Given the page when it is in ink already.
+    let finish: (PageDrawing?) -> Void
+    /// Opens the panel for hand, ink and paper.
+    let openLook: (Look) -> Void
+    let marks: () -> [Mark]
+    /// The page is also seen above that panel.
+    let isChoosing: Bool
+    let start: PageStart
 
+    @Environment(HandStore.self) private var hands
+    @State private var live: LiveInk
+    @State private var hasStarted = false
     @State private var parts: [PagePart]
     @State private var formula: UUID?
-    @State private var selections: [UUID: TextSelection] = [:]
+    /// What is chosen in each text, in characters.
+    @State private var selections: [UUID: Range<Int>] = [:]
     /// The text somebody typed in last. New things go there.
     @State private var lastText: (id: UUID, offset: Int)?
     @State private var isAdding = false
@@ -19,7 +33,9 @@ struct PageEditor: View {
     @State private var cell: CellPlace?
     /// The formula or table somebody was in when they asked to add something.
     @State private var place: UUID?
-    @FocusState private var focus: UUID?
+    @State private var focus: UUID?
+    /// The panel for titles and lists lies where the keyboard was.
+    @State private var isStyling = false
     /// What was asked for on the "Add" sheet. It opens when that sheet has gone.
     @State private var next: AddSheet.Choice?
     @State private var isChoosingFile = false
@@ -52,13 +68,19 @@ struct PageEditor: View {
             switch self {
             case .problem(.locked): "Save a copy without a password, then add that one."
             case .problem(.empty): "There are no words in this file."
-            case .problem(.unreadable): "Add a PDF, or a Word file that ends in .docx."
+            case .problem(.unreadable): "It may be damaged, or from a very old program. Save it as a PDF, then add that one."
             case .shortened: "A page holds about \(TextImport.mostWords) words. Add the rest to a new page."
             }
         }
     }
 
-    init(letter: Letter, prepare: @escaping () -> Void, name: @escaping (String) -> Void, finish: @escaping () -> Void) {
+    init(letter: Letter, drawing: PageDrawing?, start: PageStart, isChoosing: Bool, marks: @escaping () -> [Mark], prepare: @escaping () -> Void,
+         name: @escaping (String) -> Void, openLook: @escaping (Look) -> Void, finish: @escaping (PageDrawing?) -> Void) {
+        self.start = start
+        self.isChoosing = isChoosing
+        self.marks = marks
+        self.openLook = openLook
+        _live = State(initialValue: LiveInk(drawing: drawing))
         self.letter = letter
         self.prepare = prepare
         self.name = name
@@ -67,61 +89,56 @@ struct PageEditor: View {
         _parts = State(initialValue: letter.parts)
     }
 
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            // Typed words do not follow the print, so they get the bare sheet.
-            PaperSheet(paper: letter.paper.plain)
-            if parts.count == 1, dictation == nil, !hasReadyText, let part = parts.first, part.isText {
-                text(part.id).padding(20)
-            } else {
-                ScrollViewReader { reader in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: Brand.Space.item) {
-                            ForEach(parts) { part in view(for: part).id(part.id) }
-                        }
-                        .padding(20)
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .onChange(of: cell) { show(cell, in: reader) }
-                    // A blank halfway down its text comes to stand halfway down the page.
-                    .onChange(of: blank) { _, blank in
-                        guard let blank else { return }
-                        Task {
-                            try? await Task.sleep(for: .seconds(0.1))
-                            withAnimation(Brand.Motion.change) { reader.scrollTo(blank.id, anchor: UnitPoint(x: 0, y: blank.share)) }
-                        }
-                    }
-                    .onChange(of: dictation?.text) { if let said { reader.scrollTo(said.id, anchor: .bottom) } }
-                    .onChange(of: parts.map(\.table.rows.count)) { show(cell, in: reader) }
-                    // The keyboard has to be in place before it is known what still fits above it.
-                    .onChange(of: added) { _, id in
-                        Task {
-                            try? await Task.sleep(for: .seconds(0.45))
-                            if let id { withAnimation(Brand.Motion.change) { reader.scrollTo(id, anchor: .top) } }
-                        }
-                    }
-                }
-                .clipShape(.rect(cornerRadius: Brand.Radius.paper))
-            }
-            if parts.count == 1, parts[0].isText, parts[0].text.isEmpty {
+    /// A page of text alone is written while it is typed. Formulas, tables and blanks are filled in first.
+    private var liveText: PagePart? {
+        guard parts.count == 1, dictation == nil, !hasReadyText, let part = parts.first, part.isText else { return nil }
+        return part
+    }
+
+    private var request: LiveInk.Request? {
+        liveText.map {
+            LiveInk.Request(styled: $0.styled, hand: letter.hand, revision: letter.hand == .mine ? hands.revision : 0, style: letter.style,
+                            marks: marks(), seed: letter.seed, attempts: letter.attempts, nib: letter.pen.nib)
+        }
+    }
+
+    private func livePage(_ part: PagePart) -> some View {
+        PageScroll(paper: letter.paper, size: letter.size, page: live.drawing?.page, below: isChoosing ? Panel.height - 30 : 0) { scale in
+            if let drawing = live.drawing { PageInk(drawing: drawing, ink: letter.ink, paper: letter.paper).allowsHitTesting(false) }
+            if part.text.isEmpty, part.lines == nil {
+                // Paper stays light in Dark Mode, and so does this.
                 Text(letter.occasion.prompt)
-                    // Paper stays light in Dark Mode, so this is the quiet text colour for light surfaces.
-                    .foregroundStyle(Color(hex: 0x5A5B63))
-                    .padding(.horizontal, 25)
-                    .padding(.vertical, 28)
+                    .foregroundStyle(Color(hex: 0x63636A))
+                    .padding(.leading, (letter.style.margin + letter.style.indent) * scale + Brand.Space.pair)
+                    .padding(.top, letter.style.headroom * scale + Brand.Space.pair)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
+            text(part.id, scrolls: false, isInk: true)
+        }
+    }
+
+    var body: some View {
+        Group {
+            if let part = liveText { livePage(part) } else { sheet }
         }
         .allowsHitTesting(dictation == nil && reading == nil)
-        .padding(.horizontal)
-        .padding(.vertical, 12)
-        .onAppear { if blanks > 0 { fillNext() } else if let last = parts.last(where: \.isText) { focus = last.id } }
+        .onChange(of: request, initial: true) { _, request in if let request { live.show(request, hands: hands) } }
+        .onAppear {
+            guard !hasStarted else { return }
+            hasStarted = true
+            switch start {
+            case .photo: isReadingPhoto = true
+            case .file: isChoosingFile = true
+            case .text: if blanks > 0 { fillNext() } else if let last = parts.last(where: \.isText) { focus = last.id }
+            }
+        }
+        .onChange(of: isChoosing) { if isChoosing { closeKeyboard() } }
         .onChange(of: parts) {
             letter.parts = parts
             name(letter.title)
         }
-        .onChange(of: focus) { if focus != nil { formula = nil; cell = nil } }
+        .onChange(of: focus) { if focus != nil { formula = nil; cell = nil } else { isStyling = false } }
         .onChange(of: cell) { if cell != nil { formula = nil } }
         .task(id: parts) {
             await CheckedWriter.warmUp()
@@ -133,7 +150,15 @@ struct PageEditor: View {
             if let dictation {
                 DictationPanel(dictation: dictation, finish: { stopDictating() }, cancel: { stopDictating(keep: false) })
             } else {
-                buttons
+                VStack(spacing: Brand.Space.bind) {
+                    buttons
+                    if isStyling, let (part, range) = styledPlace {
+                        let line = part.styled.lines(in: range).lowerBound
+                        StylePanel(kind: part.styled.kind(of: line), alignment: part.styled.style(of: line).alignment, size: part.styled.style(of: line).size,
+                                   choose: { choose($0) }, resize: { resize($0) }, align: { align($0) }, close: { isStyling = false })
+                            .transition(.move(edge: .bottom))
+                    }
+                }
             }
         }
         .onChange(of: dictation?.text) { _, text in
@@ -142,7 +167,9 @@ struct PageEditor: View {
             }
         }
         .toolbar {
-            if focus != nil || formula != nil || cell != nil { DoneItem(action: closeKeyboard) }
+            if liveText != nil {
+                ToolbarItem(placement: .topBarTrailing) { Button("Done", action: write).fontWeight(.semibold).disabled(!letter.hasText || reading != nil) }
+            } else if !isStyling, focus != nil || formula != nil || cell != nil { DoneItem(action: closeKeyboard) }
         }
         .onDisappear { reading?.cancel(); dictation?.stop() }
         .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: TextImport.types) { result in
@@ -174,6 +201,46 @@ struct PageEditor: View {
         }
     }
 
+    /// Typed words with formulas, tables or blanks between them.
+    private var sheet: some View {
+        ZStack(alignment: .topLeading) {
+            // Typed words do not follow the print, so they get the bare sheet.
+            PaperSheet(paper: letter.paper.plain, radius: Brand.Radius.swatch)
+            Group {
+                ScrollViewReader { reader in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Brand.Space.item) {
+                            ForEach(parts) { part in view(for: part).id(part.id) }
+                        }
+                        .padding(20)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .onChange(of: cell) { show(cell, in: reader) }
+                    // A blank halfway down its text comes to stand halfway down the page.
+                    .onChange(of: blank) { _, blank in
+                        guard let blank else { return }
+                        Task {
+                            try? await Task.sleep(for: .seconds(0.1))
+                            withAnimation(Brand.Motion.change) { reader.scrollTo(blank.id, anchor: UnitPoint(x: 0, y: blank.share)) }
+                        }
+                    }
+                    .onChange(of: dictation?.text) { if let said { reader.scrollTo(said.id, anchor: .bottom) } }
+                    .onChange(of: parts.map(\.table.rows.count)) { show(cell, in: reader) }
+                    // The keyboard has to be in place before it is known what still fits above it.
+                    .onChange(of: added) { _, id in
+                        Task {
+                            try? await Task.sleep(for: .seconds(0.45))
+                            if let id { withAnimation(Brand.Motion.change) { reader.scrollTo(id, anchor: .top) } }
+                        }
+                    }
+                }
+                .clipShape(.rect(cornerRadius: Brand.Radius.swatch))
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 12)
+    }
+
     private var buttons: some View {
         VStack(spacing: Brand.Space.pair) {
             if blanks > 0 {
@@ -189,38 +256,47 @@ struct PageEditor: View {
                 }
                 .buttonStyle(ToolStyle())
             }
-            mainButtons
+            if !isChoosing { tools }
+            if liveText == nil { writeButton }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(.horizontal)
         .padding(.vertical, 8)
     }
 
-    private var mainButtons: some View {
-        HStack(spacing: Brand.Space.item) {
+    private var tools: some View {
+        ToolBar {
+            LookTools(letter: letter, open: openLook)
+            Button { toggleStyling() } label: { ToolLabel(name: "Style", symbol: "textformat", isOn: isStyling) }
+                .accessibilityHint("Titles, lists and letter sizes")
+                .accessibilityAddTraits(isStyling ? .isSelected : [])
             Button {
                 place = cell?.table ?? formula
                 isAdding = true
-            } label: {
-                HStack(spacing: Brand.Space.pair) { Image(.Icons.plus); Text("Add") }
-                    .foregroundStyle(Brand.Colors.text)
-                    .padding(.horizontal, Brand.Space.group)
-                    .frame(minHeight: Brand.Size.button)
-                    .background { Capsule().fill(Brand.Colors.surface).brandDepth(.control) }
-            }
-            .buttonStyle(ToolStyle())
-            .accessibilityHint("Speech, a photo, a file, a formula, a table or a ready text")
-            .disabled(reading != nil)
-            Button {
-                if blanks > 0 { isAskingAboutBlanks = true } else { write() }
-            } label: {
-                if reading == nil { Text("Write it") } else {
-                    HStack(spacing: Brand.Space.pair) { ProgressView(); Text("Reading…") }
-                }
-            }
-            .buttonStyle(MainButtonStyle())
-            .disabled(!letter.hasText || reading != nil)
+            } label: { ToolLabel(name: "Add", symbol: "plus") }
+                .accessibilityHint("Speech, a photo, a file, a formula, a table, a ready text or a new page")
         }
+        .buttonStyle(ToolStyle())
+        .disabled(reading != nil)
+        .overlay(alignment: .top) {
+            if reading != nil, liveText != nil {
+                HStack(spacing: Brand.Space.pair) { ProgressView(); Text("Reading…") }
+                    .padding(.horizontal, Brand.Space.inset)
+                    .frame(minHeight: Brand.Size.touch)
+                    .floating(in: .capsule)
+                    .offset(y: -Brand.Size.button)
+            }
+        }
+    }
+
+    private var writeButton: some View {
+        Button {
+            if blanks > 0 { isAskingAboutBlanks = true } else { write() }
+        } label: {
+            if reading == nil { Text("Write it") } else { HStack(spacing: Brand.Space.pair) { ProgressView(); Text("Reading…") } }
+        }
+        .buttonStyle(MainButtonStyle())
+        .disabled(!letter.hasText || reading != nil)
     }
 
     private func closeKeyboard() {
@@ -229,10 +305,48 @@ struct PageEditor: View {
         cell = nil
     }
 
+    // MARK: Titles and lists
+
+    /// The text with the cursor, and what is chosen in it.
+    private var styledPlace: (PagePart, Range<Int>)? {
+        guard let focus, let part = parts.first(where: { $0.id == focus }), part.isText else { return nil }
+        let end = part.text.count
+        return (part, (selections[focus] ?? end..<end).clamped(to: 0..<end))
+    }
+
+    private func toggleStyling() {
+        if !isStyling, focus == nil {
+            // Without a cursor it is the line that was typed last.
+            guard let id = lastText.flatMap({ last in parts.first { $0.id == last.id }?.id }) ?? parts.last(where: \.isText)?.id else { return }
+            focus = id
+        }
+        withAnimation(Brand.Motion.change) { isStyling.toggle() }
+    }
+
+    private func choose(_ kind: LineKind) {
+        guard let (part, range) = styledPlace, let index = parts.firstIndex(where: { $0.id == part.id }) else { return }
+        var styled = part.styled
+        let now = styled.set(kind, on: range)
+        parts[index].styled = styled
+        selections[part.id] = now
+        lastText = (part.id, now.upperBound)
+    }
+
+    private func resize(_ size: LineStyle.Size) {
+        guard let (part, range) = styledPlace, let index = parts.firstIndex(where: { $0.id == part.id }) else { return }
+        parts[index].styled.set(size, on: range)
+    }
+
+    private func align(_ alignment: LineStyle.Alignment) {
+        guard let (part, range) = styledPlace, let index = parts.firstIndex(where: { $0.id == part.id }) else { return }
+        parts[index].styled.set(alignment, on: range)
+    }
+
     private func write() {
+        let isLive = liveText != nil
         closeKeyboard()
         letter.parts = parts
-        finish()
+        finish(isLive ? live.drawing : nil)
     }
 
     // MARK: Blanks of a ready text
@@ -259,7 +373,7 @@ struct PageEditor: View {
         cell = nil
         Task {
             focus = next.id
-            selections[next.id] = TextSelection(range: next.range)
+            selections[next.id] = next.start..<end
             lastText = (next.id, end)
             blank = BlankPlace(id: next.id, share: Self.share(of: next.range.lowerBound, in: parts[next.index].text), turn: (blank?.turn ?? 0) + 1)
         }
@@ -268,9 +382,7 @@ struct PageEditor: View {
     @ViewBuilder private func view(for part: PagePart) -> some View {
         switch part.content {
         case .text:
-            text(part.id)
-                .scrollDisabled(true)
-                .fixedSize(horizontal: false, vertical: true)
+            text(part.id, scrolls: false)
                 .frame(minHeight: Brand.Size.touch, alignment: .top)
         case .formula:
             MathField(line: binding(part.id, \.math), isActive: Binding { formula == part.id } set: { isActive in
@@ -282,19 +394,13 @@ struct PageEditor: View {
         }
     }
 
-    private func text(_ id: UUID) -> some View {
-        TextEditor(text: binding(id, \.text), selection: Binding { selections[id] } set: { new in
+    private func text(_ id: UUID, scrolls: Bool, isInk: Bool = false) -> some View {
+        PageText(styled: binding(id, \.styled), selection: Binding { selections[id] } set: { new in
             selections[id] = new
-            let text = parts.first { $0.id == id }?.text ?? ""
-            if case .selection(let range)? = new?.indices, range.upperBound <= text.endIndex {
-                lastText = (id, text.distance(from: text.startIndex, to: range.upperBound))
-            }
-        })
-        .focused($focus, equals: id)
-        .scrollContentBackground(.hidden)
-        .foregroundStyle(letter.ink.color)
-        .tint(letter.ink.color)
-        .accessibilityLabel("Text of your page")
+            if let new { lastText = (id, new.upperBound) }
+        }, isFocused: focus == id, focusChanged: { isFocused in
+            if isFocused { focus = id } else if focus == id { focus = nil }
+        }, color: letter.ink.color, hidesKeyboard: isStyling, scrolls: scrolls, ink: isInk ? live.map : nil, isInk: isInk)
     }
 
     private func binding<Value>(_ id: UUID, _ path: WritableKeyPath<PagePart, Value>) -> Binding<Value> {
@@ -318,6 +424,10 @@ struct PageEditor: View {
         defer { next = nil }
         switch next {
         case .content(let content): add(content)
+        case .newPage:
+            let end = parts.startPage(in: place ?? lastText?.id, at: place == nil ? lastText?.offset : nil)
+            place = nil
+            goOn(at: end)
         case .dictation: dictate()
         case .photo: isReadingPhoto = true
         case .file: isChoosingFile = true
@@ -378,7 +488,8 @@ struct PageEditor: View {
         guard let end, let text = parts.first(where: { $0.id == end.id })?.text else { return }
         Task {
             focus = end.id
-            selections[end.id] = TextSelection(insertionPoint: text.index(text.startIndex, offsetBy: min(end.offset, text.count)))
+            let place = min(end.offset, text.count)
+            selections[end.id] = place..<place
             lastText = end
         }
     }
@@ -399,10 +510,10 @@ struct PageEditor: View {
         formula = nil
         cell = nil
         guard let place, let part = parts.first(where: { $0.id == place.id }) else { return }
-        let index = part.text.index(part.text.startIndex, offsetBy: min(place.offset, part.text.count))
+        let end = min(place.offset, part.text.count)
         Task {
             focus = place.id
-            selections[place.id] = TextSelection(insertionPoint: index)
+            selections[place.id] = end..<end
         }
     }
 
@@ -414,34 +525,38 @@ struct PageEditor: View {
         formula = nil
         Task {
             focus = next.id
-            selections[next.id] = TextSelection(insertionPoint: next.text.startIndex)
+            selections[next.id] = 0..<0
         }
     }
 }
 
 /// What can be put on the page beside typed text.
-private struct AddSheet: View {
-    enum Choice { case content(PagePart.Content), dictation, photo, file, readyText }
+struct AddSheet: View {
+    enum Choice { case content(PagePart.Content), newPage, dictation, photo, file, readyText }
 
     let add: (Choice) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var height = 330.0
+    @State private var height = 382.0
+    /// The room iOS keeps for the home bar. It comes on top of a sheet's height.
+    @State private var foot = 0.0
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    row("Dictate", .Icons.mic) { add(.dictation) }
+                    row("Dictate", "mic") { add(.dictation) }
                     line
-                    row("Photo of a page", .Icons.camera) { add(.photo) }
+                    row("Photo of a page", "camera") { add(.photo) }
                     line
-                    row("PDF or Word file", .Icons.document) { add(.file) }
+                    row("PDF, Word, Excel and more", "doc.text") { add(.file) }
                     line
-                    row("Formula", .Icons.formula) { add(.content(.formula(MathLine()))) }
+                    row("Formula", "x.squareroot") { add(.content(.formula(MathLine()))) }
                     line
-                    row("Table", .Icons.table) { add(.content(.table(TableField.new))) }
+                    row("Table", "tablecells") { add(.content(.table(TableField.new))) }
                     line
-                    row("Ready text", .Icons.envelope) { add(.readyText) }
+                    row("Ready text", "envelope") { add(.readyText) }
+                    line
+                    row("New page", "doc.badge.plus") { add(.newPage) }
                 }
                 .background(Brand.Colors.surface, in: .rect(cornerRadius: Brand.Radius.card))
                 .padding(.horizontal, Brand.Space.inset)
@@ -449,23 +564,25 @@ private struct AddSheet: View {
                 .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
+            .ignoresSafeArea(.container, edges: .bottom)
             .background(Brand.Colors.ground)
             .navigationTitle("Add to the page")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { CancelItem { dismiss() } }
         }
         // The rows and the bar above them.
-        .presentationDetents([.height(height + 76)])
+        .onGeometryChange(for: Double.self) { $0.safeAreaInsets.bottom } action: { foot = $0 }
+        .presentationDetents([.height(height + 76 - foot)])
         .presentationDragIndicator(.visible)
         .presentationBackground(Brand.Colors.ground)
     }
 
-    private var line: some View { Divider().padding(.leading, Brand.Space.inset + Brand.Size.icon + Brand.Space.item) }
+    private var line: some View { Divider().padding(.leading, Brand.Space.inset + Brand.Size.icon + Brand.Space.item).padding(.trailing, Brand.Space.inset) }
 
-    private func row(_ name: LocalizedStringKey, _ icon: ImageResource, action: @escaping () -> Void) -> some View {
+    private func row(_ name: LocalizedStringKey, _ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: Brand.Space.item) {
-                Image(icon).foregroundStyle(Brand.Colors.action)
+                LineIcon(symbol)
                 Text(name).foregroundStyle(Brand.Colors.text)
                 Spacer()
             }

@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 struct SettingsView: View {
@@ -5,22 +6,23 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("defaultHand") private var defaultHand = ""
     @State private var isWritingHand = false
+    @Environment(ProStore.self) private var pro
+    @State private var offer: ProPanel.Reason?
+    @State private var isManaging = false
 
     var body: some View {
         NavigationStack {
             Form {
+                Section { yours.listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                Section { proRow }
                 Section {
                     NavigationLink { NewPageHandView(chosen: $defaultHand) } label: {
-                        LabeledContent("New pages", value: HandChoice(rawValue: defaultHand)?.name ?? "To suit the occasion")
+                        LabeledContent { Text(HandChoice(rawValue: defaultHand)?.name ?? String(localized: "To suit the occasion")) } label: { Label("New letters", systemImage: "pencil.and.scribble") }
                     }
-                    Button(hands.isReady ? "Change your letters" : "Teach it your handwriting") { isWritingHand = true }
-                } header: {
-                    Text("Handwriting")
-                } footer: {
-                    Text("Your handwriting stays on this iPhone.")
                 }
                 Section {
-                    NavigationLink("Credits") { CreditsView() }
+                    NavigationLink { PrivacyView() } label: { Label("Privacy", systemImage: "hand.raised") }
+                    NavigationLink { CreditsView() } label: { Label("Credits", systemImage: "heart") }
                 }
             }
             .scrollContentBackground(.hidden)
@@ -28,10 +30,77 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { DoneItem { dismiss() } }
+            .sheet(item: $offer) { ProPanel(reason: $0) {}.environment(pro) }
+            .manageSubscriptionsSheet(isPresented: $isManaging)
             .fullScreenCover(isPresented: $isWritingHand) {
                 YourHandView { defaultHand = HandChoice.mine.rawValue }
             }
         }
+    }
+
+    /// Opens the stamps, or Apple's own screen to change or cancel.
+    private var proRow: some View {
+        Button { if pro.isPro { isManaging = true } else { offer = .settings } } label: {
+            HStack(spacing: Brand.Space.item) {
+                Label { proText } icon: {
+                    // Taller than the other icons, without making the row taller.
+                    Color.clear.frame(width: 26, height: 20).overlay { Stamp(plan: pro.plan ?? .year, width: 27).rotationEffect(.degrees(-4)) }
+                }
+                Spacer(minLength: Brand.Space.pair)
+                if pro.plan != .good { Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(Color(.tertiaryLabel)) }
+            }
+            .contentShape(.rect)
+        }
+        // There is nothing left to change after paying once.
+        .allowsHitTesting(pro.plan != .good)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var proText: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Pro").foregroundStyle(Brand.Colors.text)
+            Group {
+                switch pro.plan {
+                case nil: Text("No mark, PDF and printing")
+                case .good: Text("On for good. Thank you.")
+                case .year, .month: Text("On. Tap to change or cancel.")
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(Brand.Colors.textQuiet)
+        }
+    }
+
+    /// The part that is the user's own comes first.
+    private var yours: some View {
+        Button { isWritingHand = true } label: {
+            PaperSheet(radius: Brand.Radius.card)
+                .overlay {
+                    VStack(alignment: .leading, spacing: Brand.Space.inset) {
+                        HandLine(text: "Dear Margaret,", hand: hands.isReady ? .mine : .easy, ink: .blueBlack, alignment: .leading).frame(height: 42)
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Your handwriting").font(.headline)
+                                Text(UIDevice.current.userInterfaceIdiom == .pad ? "It stays on this iPad." : "It stays on this iPhone.").font(.footnote)
+                            }
+                            // Paper stays light in Dark Mode.
+                            .foregroundStyle(Color(hex: 0x1D1D1F))
+                            Spacer(minLength: Brand.Space.pair)
+                            Text(hands.isReady ? "Change" : "Add yours")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color(hex: 0x1B55C4))
+                                .padding(.horizontal, Brand.Space.inset)
+                                .frame(minHeight: 36)
+                                .background(Color(hex: 0xE8EFFC), in: .capsule)
+                        }
+                    }
+                    .padding(20)
+                }
+                .frame(height: 156)
+        }
+        .buttonStyle(ToolStyle())
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -62,7 +131,7 @@ private struct NewPageHandView: View {
         }
         .background(Brand.Colors.ground)
         .sensoryFeedback(.selection, trigger: chosen)
-        .navigationTitle("New pages")
+        .navigationTitle("New letters")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -210,7 +210,7 @@ struct PhotoReader: View {
 }
 
 /// Apple's camera for paper. It finds the page by itself and makes it straight.
-private struct PageCamera: UIViewControllerRepresentable {
+struct PageCamera: UIViewControllerRepresentable {
     let finish: ([UIImage]) -> Void
 
     func makeUIViewController(context: Context) -> VNDocumentCameraViewController {

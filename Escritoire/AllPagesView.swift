@@ -37,7 +37,7 @@ struct AllPagesView: View {
             }
         }
         .deskBackground()
-        .navigationTitle("All pages")
+        .navigationTitle("All letters")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(isSearching ? .hidden : .visible, for: .navigationBar)
         .toolbar {
@@ -162,8 +162,8 @@ private struct PageRow: View {
 
     var body: some View {
         HStack(spacing: Brand.Space.item) {
-            PaperSheet(paper: letter.paper, radius: 2)
-                .overlay { LetterPreview(letter: letter).fadesOut(above: letter.paper) }
+            PaperSheet(paper: letter.paper, radius: Brand.Radius.paper)
+                .overlay { LetterPreview(letter: letter).fadesOut(above: letter.paper).clipShape(.rect(cornerRadius: Brand.Radius.paper)) }
                 .frame(width: 42, height: 54)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Brand.Size.ring) {

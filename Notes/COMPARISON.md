@@ -1,35 +1,128 @@
 # Our app and Penhand, side by side
-Updated: 31 Dec 2026. Update this file whenever a count changes on either side, and add a line to the log.
+Updated: 1 Jan 2027. Update this file whenever a count changes on either side, and add a line to the log.
 
-- **Working** = in our test app now. **Ready** = made and tested on the Mac, not in the app yet.
-- **Launch plan** = proposed; not locked unless marked.
-- Penhand: App Store text of 2.6.1 (a), website (w), the user's recording (r). (a) and (w) differ.
+How to read our column:
+- **Yes**: in the app and seen working on the iPhone simulator. Nothing has run on a real phone yet.
+- **Built**: in the app, checked on the Mac only.
+- **Drawn**: the picture is approved, not built.
+- **Launch** is the plan; only what says LOCKED is fixed.
 
-| | Penhand | Ours, working | Ours, ready | Launch plan |
-|---|---|---|---|---|
-| Handwritings | 1,192 (a), 1,215 (w) | 50 (8 joined up) | 16 more fonts worth repairing | 50 or more |
-| Your own handwriting | Yes, from a few words | Yes, from your real letters | | Yes |
-| Written languages | 70+ (a) | English tested | 6 | 6; Russian next, Korean and Japanese later |
-| App's own language | 78 (w) | English | | not decided |
-| Occasions | not counted | 8 | | 8 |
-| Ready texts | 107 templates (r) | 120, English only | | 120 |
-| Papers | 103 (r), 138 (w) | 139 | iPad layout drawn, not built | 139 |
-| Pens | 5: ballpoint, gel, fountain, pencil, felt tip | 4: no pencil | | 4 |
-| Inks | several, not counted | 6 | | 6 |
-| Page sizes | 5: Letter, A4, A5, 5x7 card, #10 envelope | 1 page shape; PDF in Letter or A4 | | 5 |
-| Desk pictures | several, not counted | 0 | | 5 |
-| Highlighter, bold, underline | Yes | Yes | Yes, 4 colours | Yes (LOCKED) |
-| Math and tables | Yes | Yes | Fractions, roots, powers, signs, tables | Yes (LOCKED) |
-| Import PDF, Word, photo, dictation | Yes, also PowerPoint | Yes, no PowerPoint (simulator; camera and microphone not tried on a phone) | | Yes (LOCKED) |
-| A card for each name | Yes | No | | after launch |
-| Spelling check of the finished page | none found | Yes | knows 6 languages | Yes |
-| Devices | iPhone, iPad, Android | iPhone | | iPhone and iPad (LOCKED) |
-| App size | 137 MB | 14 MB finished build | | under 25 MB |
-| Free sharing | No | no limits yet | | Yes, with watermark (LOCKED) |
-| Prices | $3.99 / $19.99 / $39.99 | none yet | | Same (LOCKED) |
+Penhand comes from its App Store text of 2.6.1 (a), website (w), Google Play text (g) and the user's recording (r), read 1 Jan 2027. They differ.
+
+### Writing
+
+| | Penhand | Ours now | Launch |
+|---|---|---|---|
+| Handwritings | 1,192 (a), 1,215 (w) | 50, 8 of them joined up | 50 or more |
+| How it writes | A handwriting model; no two words the same | Pen strokes from 50 hands, with changes each time | |
+| Hard to read (words misread, 1 Jan 2027) | 10.6% (24 free web hands) | 0.3% (50 hands) | |
+| Your own handwriting | Six short words, up to six more. Learns your style | 9 short phrases in letter boxes. Uses your real letters (3 of 9 tried) | Yes |
+| Your own font as a hand | Yes, Android (g) | No | not decided |
+| Languages it writes | 70+, also Chinese, Arabic, Hindi | 6, reading-tested: English, German, French, Spanish, Italian, Portuguese | 6; Russian next |
+| Neatness | Neat, natural, loose | Yes, a slider | Yes |
+| Write one word again | Tap it | Yes: tap it, then Rewrite | Yes |
+| Spelling and "hard to read" check | none found | Yes | Yes |
+| Ink appears while you type | none found | Yes | Yes |
+
+### On the page
+
+| | Penhand | Ours now | Launch |
+|---|---|---|---|
+| Papers | 138 (w), 103 (r) | 139 | 139 |
+| Photo of your own paper | Yes | Built | Yes |
+| Page sizes | 5 (a), 12 or more (w) | 6 (Letter, A4, A5, Card, Envelope, Square) | 5 |
+| Pens | 5 | 5 (pencil: Built) | 5 |
+| Inks | 17, or any colour | 11, or any colour | 6 |
+| Highlighter, bold, underline | Yes | Yes, 4 highlighter colours (bold and underline seen before the new look) | Yes (LOCKED) |
+| Cross out, undo | Yes | Built | Yes |
+| Titles, lists, alignment | Yes | Built | Yes |
+| Letter sizes, colour for single words, page breaks | Yes | Yes (3 sizes, for a line at a time) | not decided |
+| Maths and tables | Yes | Yes; tables up to 6 columns and 40 rows | Yes (LOCKED) |
+| Drawing, circles, boxes, arrows, ticks | Yes | Drawn (drawing on the page) | Yes |
+| Paper that looks used | Yes, Android (g) | Drawn | Yes |
+| Fill in a photographed worksheet | Yes | Drawn | Yes |
+| Mark homework | Yes, Android (g) | No | not decided |
+
+### Letters and cards
+
+| | Penhand | Ours now | Launch |
+|---|---|---|---|
+| Ready texts | 107 templates (r) | 120, English only, for 8 occasions | 120 |
+| A card for each name | Yes, with envelopes to match | Yes, without envelopes | Yes |
+| Letter in an envelope when sending | none found | Yes | Yes |
+| Photo of the page on a desk, table or scanner | Yes (Pro) | No | 5 pictures |
+
+### Files in
+
+| | Penhand | Ours now | Launch |
+|---|---|---|---|
+| PDF | Yes, not scanned ones | Yes | Yes (LOCKED) |
+| Word | .docx, .doc; keeps titles, lists, bold, tables | .docx, and old .doc (Word 97 and later): Built; keeps lists and tables | Yes (LOCKED) |
+| PowerPoint | Yes | Built, .pptx | Yes |
+| Text files | .txt, Markdown, RTF, CSV, web pages | Built, all of them | Yes |
+| Excel, OpenDocument, EPUB | Yes | Built; old .xls not | Yes |
+| Pages, Keynote, Numbers | Yes | Yes | Yes |
+| Photo of a page | Yes | Yes; camera not tried | Yes (LOCKED) |
+| Dictation | Yes | Yes, 6 languages; real microphone not tried | Yes (LOCKED) |
+| Paste from ChatGPT with lists, tables, formulas | Yes | Plain text only | not decided |
+| Longest text from a file | no limit named | 1,500 words, about six pages | |
+
+### Files out
+
+| | Penhand | Ours now | Launch |
+|---|---|---|---|
+| Film of the pen writing | none found | Yes, MP4, free | Yes |
+| Picture | Pro | Yes, JPEG; free with a small mark | Yes |
+| Save to Photos | Pro | Yes; free with a small mark | Yes |
+| PDF | Pro | Built, Pro | Yes |
+| Print | Pro | Built, Pro | Yes |
+| Ink only, clear background | Pro | Built, PNG, Pro | Yes |
+| Copy the picture | Pro (a) | Built; free with a small mark | Yes |
+| All cards at once | Photos or one PDF, Pro | Photos: Yes. One PDF and print: Built, Pro | Yes |
+| Word file | Yes, Android (g) | Drawn | Yes |
+| ZIP | Yes, Android (g) | No | not decided |
+
+### The app
+
+| | Penhand | Ours now | Launch |
+|---|---|---|---|
+| Devices | iPhone, iPad, Android; iOS 16.4 | iPhone, iOS 18; iPad started | iPhone and iPad (LOCKED) |
+| Download size | 137 MB | about 14 MB, last measured before the new look | under 25 MB |
+| App's own language | 76 (a), 78 (w) | English | not decided |
+| Works offline, no account, no ads | Yes | Yes; only some dictation needs Apple's servers | Yes |
+| Usage counting | Yes, without your text | None | None |
+| Sync between devices | Your handwriting only, over iCloud | No | not decided |
+| Search your pages | not checked | Built | Yes |
+| Free version | Writing. Saving and sharing need Pro; Android text names some free limits (g) | Writing, film and picture with a small mark | Yes, with mark (LOCKED) |
+| Prices | $3.99 (first month $2.99) / $19.99 / $39.99 | The same; pretend purchases work | Same (LOCKED) |
+
+## Prices of similar apps
+US App Store pages, read 1 Jan 2027. Where an app lists several prices for one plan, all are shown.
+
+| App | Week | Month | Year | Once | Ratings |
+|---|---|---|---|---|---|
+| **Ours (planned)** | | $3.99, first $2.99 | $19.99 | $39.99 | |
+| Penhand | | $3.99, first $2.99 | $19.99 | $39.99, $34.99 | none yet |
+| Conwrite | $3.99 | $3.99, $4.99, $7.99 | $22.99, $29.99 | $44.99 | 24 |
+| HandwritingAI | $3.99 | $5.99 | $29.99 | $79.99 | 14 |
+| Text To Handwriting (Clixade) | $3.99 | $7.99 | $29.99 | | 28 |
+| Text to Handwriting Converter (Eclix) | | $7.99 | $19.99, $29.99 | | 14 |
+| CursiveAI | $4.99 | $9.99 | $39.99 | | 10 |
+| Skriblo | | $2.99, $3.99, $6.99 | $17.99, $29.99, $39.99 | | none yet |
 
 ## Log
 
+- 1 Jan 2027: the app reads Pages, Numbers and Keynote files (WorkFiles.swift, written by us, no new libraries). Tested on the Mac and the iPhone 18 Pro simulator with three real files from Apache Tika (2013, 2013 and 2018; not in the repository), six made from them, and 240 damaged ones. Files from before 2013 are read through the PDF inside them, if there is one. Not tested: a file saved by a current version of Pages, Numbers or Keynote; the newer way of writing table cells was checked only with a file we made ourselves.
+- 1 Jan 2027: 11 inks and any colour, colour for a word, three letter sizes, six page sizes and page breaks are in the app (drawing approved by the user). Checked on the Mac and on the iPhone 18 Pro simulator; letters saved by the version before open unchanged, now split into sheets. An envelope takes only a few lines, as it is meant for a name and address. Not checked: a real iPhone, a real printer, iPad.
+- 1 Jan 2027: the app also reads old Word files, Excel (.xlsx), OpenDocument, EPUB, web pages, CSV and Markdown (FileReaders.swift, written by us, no new libraries). 17 test files gave the same result on the Mac and on the iPhone simulator; 40 damaged Word files did no harm. Not yet: Pages, Keynote, Numbers, old Excel and PowerPoint (.xls, .ppt). The old Word test files were written by macOS, not by Word itself.
+- 1 Jan 2027: table rebuilt by feature, function and files. New on Penhand's side: it opens many more file types (Excel, Pages, Keynote, Numbers, OpenDocument, EPUB, CSV, web pages), keeps lists and tables when pasting from ChatGPT, and syncs your own handwriting.
+- 1 Jan 2027: prices of six similar apps added. Ours is at the low end: a year elsewhere is mostly $29.99, and the middle yearly price over all kinds of apps is $34.80 (RevenueCat 2026). Penhand's prices are unchanged; still 2.6.1 with no US ratings.
+- 1 Jan 2027: the new look, cards for each name, saving to Photos, letter boxes and buying Pro (pretend purchases) were seen working on the iPhone 18 Pro simulator. Fast typing no longer loses letters.
+- 1 Jan 2027: titles, lists and alignment, your own paper, and a card for each name are built. Written pages, a cut-out photo, five cards and their PDF were checked on the Mac. Not yet seen running. Still to build: worksheet, drawing on the page, used paper, Word export.
+- 1 Jan 2027: cross out, undo, pencil and PowerPoint import are built. The app builds; the pen, the pencil's grain (picture, PDF, screen) and a test PowerPoint file were checked on the Mac. Not yet seen running on a simulator or phone. Seven more features are drawn and approved, not built.
+- 1 Jan 2027: reading test against Penhand's free web pen. Two letters (theirs, and a new one of ours), all 24 of their web hands and all 50 of ours, similar letter size, Apple's reader. A word counts as misread only when every one of about 10 readings of the page got it wrong. Penhand: 193 of 1,824 words (10.6%); cursive 18.6%, others 5.8%. Ours: 13 of 3,800 (0.3%); 15 (0.4%) without our spelling check. Limits: our hands were corrected with this same reader, which favours us; it is their web pen, not the app; a reader can't say which looks more like a person. By eye, their cursive varies more and looks more human, ours looks more like a font. Seen in theirs: a stray dot after commas, an extra "I" ("We I hope", 2 of 24), "Margar" for "Margaret".
+- 1 Jan 2027: Penhand on the App Store since 10 Dec 2026, still 2.6.1 (22 Dec), no ratings in the 6 countries checked. Google Play: 100+ downloads, updated 26 Dec with things the iPhone text doesn't list: your own font, paper that looks used, marking homework, export to Word and ZIP. Both can fill in the blanks on a photographed worksheet; ours can't.
+- 1 Jan 2027: film of the pen writing a letter is in the app (built, plays and saves to Photos on the iPhone simulator).
 - 31 Dec 2026: all 139 papers are in the iPhone app (was 5). Reading test on exported pictures, 4 handwritings, every paper: 328 of 31,275 words misread (1.0%). Of those, 243 are three habits of the handwritings: Evening's "January", Quick's "first", Journal's "it's". Weakest paper: Evening star. Simulator only, no real phone yet.
 - 31 Dec 2026: all 115 patterned papers approved. With the 24 already approved (7 plain, 9 lines and grids, 8 borders) that makes 139. The paper-choosing screen is drawn, waiting for approval; not in the app.
 - 31 Dec 2026: 115 papers drawn from Pattern Monster shapes (MIT, credit needed), recoloured and named by us. Reading test on the sheet: 4 letters on each paper, 63 of about 15,600 words misread (0.4%) beyond "Ida", which is misread on plain paper too. Not in the app.

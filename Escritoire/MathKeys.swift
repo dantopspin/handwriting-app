@@ -136,9 +136,9 @@ private struct MathKeys: View {
                 Button(action: letters) { cap(Text("ABC").font(.body), isDigit: false) }
                     .buttonStyle(KeyStyle())
                     .accessibilityLabel("Letters")
-                key(.back, label: "Back") { Image(.Icons.back) }
-                key(.forward, label: "Next place") { Image(.Icons.back).scaleEffect(x: -1) }
-                key(.delete, label: "Delete") { Image(.Icons.delete) }
+                key(.back, label: "Back") { LineIcon("chevron.backward") }
+                key(.forward, label: "Next place") { LineIcon("chevron.forward") }
+                key(.delete, label: "Delete") { LineIcon("delete.backward") }
                     .buttonRepeatBehavior(.enabled)
             }
         }
@@ -188,11 +188,11 @@ private struct LettersBar: View {
     var body: some View {
         HStack(spacing: Brand.Space.pair) {
             Button(action: maths) {
-                Label { Text("Maths keys") } icon: { Image(.Icons.formula) }.frame(minHeight: Brand.Size.touch).padding(.horizontal, Brand.Space.item)
+                Label { Text("Maths keys") } icon: { LineIcon("x.squareroot") }.frame(minHeight: Brand.Size.touch).padding(.horizontal, Brand.Space.item)
             }
             Spacer()
-            Button { press(.back) } label: { Image(.Icons.back).frame(width: Brand.Size.touch, height: Brand.Size.touch) }.accessibilityLabel("Back")
-            Button { press(.forward) } label: { Image(.Icons.back).scaleEffect(x: -1).frame(width: Brand.Size.touch, height: Brand.Size.touch) }
+            Button { press(.back) } label: { LineIcon("chevron.backward").frame(width: Brand.Size.touch, height: Brand.Size.touch) }.accessibilityLabel("Back")
+            Button { press(.forward) } label: { LineIcon("chevron.forward").frame(width: Brand.Size.touch, height: Brand.Size.touch) }
                 .accessibilityLabel("Next place")
         }
         .buttonStyle(KeyStyle())

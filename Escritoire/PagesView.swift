@@ -6,15 +6,14 @@ struct PagesView: View {
     @Query(sort: \Letter.lastWritten, order: .reverse) private var letters: [Letter]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage("defaultHand") private var defaultHand = ""
     @State private var path = NavigationPath()
     @State private var isSearching = false
     @State private var isShowingSettings = false
     @State private var deleting: Letter?
-    /// The room for four envelopes side by side.
-    @State private var gridWidth = 370.0
 
-    private enum Place { case allPages }
+    private enum Place { case allPages, newLetter }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -27,13 +26,19 @@ struct PagesView: View {
             }
             .deskBackground()
             .toolbar(.hidden, for: .navigationBar)
-            .navigationTitle("Pages")
+            .navigationTitle("Letters")
             .navigationDestination(for: Letter.self) { LetterView(letter: $0) }
+            .navigationDestination(for: NewPage.self) { LetterView(letter: $0.letter, start: $0.start) }
             .navigationDestination(for: Occasion.self) { occasion in
-                ReadyTextGrid(occasion: occasion, hand: hand(for: occasion), blank: { start(occasion) }) { start(occasion, with: $0.text) }
-                    .deskBackground()
+                ReadyLetterView(occasion: occasion, hand: hand(for: occasion)) { start(occasion, with: $0) }
             }
-            .navigationDestination(for: Place.self) { _ in AllPagesView(letters: letters) }
+            .navigationDestination(for: Place.self) { place in
+                switch place {
+                case .allPages: AllPagesView(letters: letters)
+                case .newLetter:
+                    NewLetterView(hand: hand, begin: { path.append(NewPage(letter: Letter(occasion: .everyday, hand: hand(for: .everyday)), start: $0)) }) { path.append($0) }
+                }
+            }
             .sheet(isPresented: $isShowingSettings) { SettingsView() }
             .asksBeforeDeleting($deleting)
         }
@@ -51,36 +56,96 @@ struct PagesView: View {
 
     // MARK: On the desk
 
-    private var desk: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Brand.Space.inset) {
-                header
-                latest
-                occasions
-                if letters.count > 1 { earlier }
+    @ViewBuilder private var desk: some View {
+        // Very large text needs the one column of the iPhone.
+        if sizeClass == .regular && !typeSize.isAccessibilitySize {
+            GeometryReader { area in
+                if WideDesk<EmptyView, EmptyView>.fits(area.size) { wideDesk(area.size) } else { narrowDesk }
             }
-            .padding(.top, Brand.Space.pair)
-            .padding(.bottom, Brand.Space.group)
+        } else {
+            narrowDesk
         }
-        // The desk fades out before the clock on top and the button below.
-        .mask {
-            VStack(spacing: 0) {
-                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Brand.Space.pair)
-                Color.black
-                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Brand.Space.inset)
+    }
+
+    private func wideDesk(_ area: CGSize) -> some View {
+        WideDesk(letters: letters, area: area, deleting: $deleting) { path.append($0) } choose: { path.append($0) } seeAll: {
+            path.append(Place.allPages)
+        } startPage: {
+            start(.everyday)
+        } header: {
+            header
+        } latest: { scale, side in
+            latest(scale: scale, wide: side)
+        }
+    }
+
+    @ViewBuilder private var narrowDesk: some View {
+        if letters.isEmpty {
+            FirstLetter { start(.everyday, with: $0) } other: { path.append(Place.newLetter) }
+                .overlay(alignment: .topTrailing) {
+                    DeskButton(name: "Settings", symbol: "gearshape") { isShowingSettings = true }.padding(.horizontal, Brand.Space.inset)
+                }
+        } else {
+            GeometryReader { area in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Brand.Space.inset) {
+                        pileHeader.padding(.horizontal, Brand.Space.inset)
+                        Pile(letters: letters, deleting: $deleting, height: area.size.height - 76) { path.append($0) } openAll: { path.append(Place.allPages) }
+                    }
+                    .padding(.top, Brand.Space.pair)
+                }
+                .scrollIndicators(.hidden)
             }
+            .overlay(alignment: .bottom) { pileBar }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button("New page") { start(.everyday) }
-                .buttonStyle(MainButtonStyle())
+    }
+
+    private var pileHeader: some View {
+        HStack(spacing: Brand.Space.item) {
+            Text("Letters").brandType(.display).foregroundStyle(Brand.Colors.onDesk).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            DeskButton(name: "Settings", symbol: "gearshape") { isShowingSettings = true }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    /// Search and a new letter, where the thumb is.
+    private var pileBar: some View {
+        HStack(spacing: Brand.Space.item) {
+            Button { show(search: true) } label: {
+                HStack(spacing: Brand.Space.pair) {
+                    Image(systemName: "magnifyingglass")
+                    Text("Search")
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(Brand.Colors.text)
                 .padding(.horizontal, Brand.Space.inset)
-                .padding(.vertical, Brand.Space.pair)
+                .frame(height: 50)
+                .floating(in: .capsule)
+                .contentShape(.capsule)
+            }
+            Button { path.append(Place.newLetter) } label: {
+                Image(systemName: "square.and.pencil")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(Brand.Colors.onAction)
+                    .offset(y: -1)
+                    .frame(width: 50, height: 50)
+                    .floating(in: .circle, tint: Brand.Colors.action)
+                    .contentShape(.circle)
+            }
+            .accessibilityLabel("New letter")
+            .accessibilityShowsLargeContentViewer { Label("New letter", systemImage: "square.and.pencil") }
         }
+        .buttonStyle(ToolStyle())
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.horizontal, 20)
+        .padding(.bottom, Brand.Space.pair)
+        .fadesIntoDesk()
     }
 
     private var header: some View {
         HStack(spacing: Brand.Space.pair) {
-            Text("Pages")
+            Text("Letters")
                 .brandType(.display)
                 .foregroundStyle(Brand.Colors.onDesk)
                 .lineLimit(1)
@@ -90,176 +155,155 @@ struct PagesView: View {
             if !letters.isEmpty { DeskButton(name: "Search", symbol: "magnifyingglass") { show(search: true) } }
             DeskButton(name: "Settings", symbol: "gearshape") { isShowingSettings = true }
         }
-        .padding(.horizontal, Brand.Space.inset)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
-    @ViewBuilder private var latest: some View {
+    @ViewBuilder private func latest(scale: Double = 1, wide side: Alignment? = nil) -> some View {
         if let letter = letters.first {
             Button { path.append(letter) } label: {
                 VStack(spacing: Brand.Space.inset) {
-                    LatestPage(paper: letter.paper) { LetterPreview(letter: letter) }
+                    LatestPage(paper: letter.paper, scale: scale) { LetterPreview(letter: letter) }
                     SideBySide {
                         Text(letter.title).brandType(.name).foregroundStyle(Brand.Colors.onDesk).lineLimit(1)
                         Text("\(letter.occasion.name), \(letter.lastWritten.shortDay)").brandType(.note).foregroundStyle(Brand.Colors.onDeskQuiet)
                     }
                 }
-                .padding(.horizontal, Brand.Space.inset)
                 .contentShape(.rect)
             }
             .buttonStyle(ToolStyle())
             .contextMenu { DeleteButton { deleting = letter } }
         } else {
             VStack(spacing: Brand.Space.inset) {
-                LatestPage(paper: Occasion.thankYou.paper) {
+                LatestPage(paper: Occasion.thankYou.paper, scale: scale) {
                     HandLine(text: "Dear you,", hand: .easy, ink: .blueBlack, alignment: .leading)
-                        .frame(width: 130, height: 44)
-                        .padding(Brand.Space.group)
+                        .frame(width: 130 * scale, height: 44 * scale)
+                        .padding(Brand.Space.group * scale)
                 }
                 .accessibilityHidden(true)
-                Text("Your pages will be kept here. Choose what the first one is for.")
+                Text("Your letters will be kept here. Choose what the first one is for.")
                     .foregroundStyle(Brand.Colors.onDesk)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, Brand.Space.inset)
-        }
-    }
-
-    private var occasions: some View {
-        VStack(alignment: .leading, spacing: Brand.Space.item) {
-            DeskHeading("Write for")
-            if showsAllOccasions { occasionGrid } else { occasionRow }
-        }
-    }
-
-    /// Until "Earlier" needs the room, every envelope lies on the desk. Large text needs the wider ones.
-    private var showsAllOccasions: Bool { letters.count < 2 && typeSize <= .large }
-
-    private var occasionGrid: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Brand.Space.item), count: 4), spacing: Brand.Space.inset) {
-            ForEach(Occasion.allCases) { occasion in
-                Button { path.append(occasion) } label: {
-                    VStack(spacing: Brand.Space.pair) {
-                        Envelope(occasion: occasion, width: min(100, (gridWidth - 3 * Brand.Space.item) / 4))
-                        Text(occasion.name)
-                            .font(.system(.subheadline, design: .serif, weight: .semibold))
-                            .foregroundStyle(Brand.Colors.onDesk)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            // A long name may reach into the space beside its envelope.
-                            .padding(.horizontal, -Brand.Space.bind)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(ToolStyle())
+                    .multilineTextAlignment(side == .center ? .center : .leading)
+                    // Two even lines where there is room for a long one.
+                    .frame(maxWidth: side == nil ? nil : 300, alignment: side ?? .leading)
+                    .frame(maxWidth: .infinity, alignment: side ?? .leading)
             }
         }
-        .onGeometryChange(for: Double.self) { $0.size.width } action: { gridWidth = $0 }
-        .padding(.horizontal, Brand.Space.inset)
     }
+}
 
-    private var occasionRow: some View {
-        ScrollView(.horizontal) {
-            LazyHStack(alignment: .top, spacing: typeSize.isAccessibilitySize ? Brand.Space.section : Brand.Space.item) {
-                ForEach(Occasion.allCases) { occasion in
-                    Button { path.append(occasion) } label: {
-                        VStack(spacing: Brand.Space.pair) {
-                            Envelope(occasion: occasion, width: typeSize.isAccessibilitySize ? 150 : 100)
-                            Text(occasion.name).brandType(.name).foregroundStyle(Brand.Colors.onDesk).lineLimit(1).fixedSize()
-                        }
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(ToolStyle())
-                }
+/// An envelope and its name, small enough for a whole row of them.
+struct OccasionButton: View {
+    let occasion: Occasion
+    let width: Double
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: Brand.Space.pair) {
+                Envelope(occasion: occasion, width: width)
+                Text(occasion.name)
+                    .font(width < 120 ? .system(.subheadline, weight: .semibold) : Brand.Text.name.font)
+                    .foregroundStyle(Brand.Colors.onDesk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    // A long name may reach into the space beside its envelope.
+                    .padding(.horizontal, -Brand.Space.bind)
             }
-            .padding(.horizontal, Brand.Space.inset)
+            .frame(width: width)
+            .contentShape(.rect)
         }
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()
-        .fixedSize(horizontal: false, vertical: true)
+        .buttonStyle(ToolStyle())
     }
+}
 
-    private var earlier: some View {
-        VStack(alignment: .leading, spacing: Brand.Space.pair) {
-            HStack {
-                DeskHeading("Earlier")
-                Spacer(minLength: 0)
-                Button { path.append(Place.allPages) } label: {
-                    Text("See all")
-                        .foregroundStyle(Brand.Colors.onDesk)
-                        .padding(.horizontal, Brand.Space.inset)
-                        .frame(minHeight: Brand.Size.touch)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(ToolStyle())
-                .accessibilityLabel("See all pages")
+/// A page written before the newest one, and who it is for.
+struct EarlierPage: View {
+    let letter: Letter
+    let size: CGSize
+    /// Nil for as wide as the page.
+    var nameWidth: Double?
+    @Binding var deleting: Letter?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: Brand.Space.pair) {
+                PaperSheet(paper: letter.paper, radius: Brand.Radius.swatch)
+                    .overlay { LetterPreview(letter: letter).fadesOut(above: letter.paper).clipShape(.rect(cornerRadius: Brand.Radius.swatch)) }
+                    .frame(width: size.width, height: size.height)
+                Text(letter.title).brandType(.name).foregroundStyle(Brand.Colors.onDesk).lineLimit(1)
+                    .frame(width: nameWidth ?? size.width)
             }
-            // The button may reach a little past its line.
-            .padding(.vertical, -Brand.Space.pair)
-            .padding(.bottom, Brand.Space.bind)
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: typeSize.isAccessibilitySize ? Brand.Space.section : Brand.Space.item) {
-                    ForEach(letters.dropFirst().prefix(10)) { letter in
-                        Button { path.append(letter) } label: {
-                            VStack(spacing: Brand.Space.pair) {
-                                PaperSheet(paper: letter.paper, radius: 2)
-                                    .overlay { LetterPreview(letter: letter).fadesOut(above: letter.paper) }
-                                    .frame(width: typeSize.isAccessibilitySize ? 150 : 100, height: typeSize.isAccessibilitySize ? 99 : 66)
-                                Text(letter.title).brandType(.name).foregroundStyle(Brand.Colors.onDesk).lineLimit(1)
-                                    .frame(width: typeSize.isAccessibilitySize ? 280 : 100)
-                            }
-                            .contentShape(.rect)
-                        }
-                        .buttonStyle(ToolStyle())
-                        .contextMenu { DeleteButton { deleting = letter } }
-                    }
-                }
+            .contentShape(.rect)
+        }
+        .buttonStyle(ToolStyle())
+        .contextMenu { DeleteButton { deleting = letter } }
+    }
+}
+
+struct SeeAllButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("See all")
+                .foregroundStyle(Brand.Colors.action)
                 .padding(.horizontal, Brand.Space.inset)
-            }
-            .scrollIndicators(.hidden)
-            .scrollClipDisabled()
-            .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: Brand.Size.touch)
+                .contentShape(.rect)
         }
+        .buttonStyle(ToolStyle())
+        .accessibilityLabel("See all pages")
     }
+}
+
+/// The room the newest page, the sheet under it and the pen take at their smallest.
+enum LatestSize {
+    static let width = 256.0, height = 242.0
 }
 
 /// The newest page, a little askew, with the pen beside it.
 private struct LatestPage<Writing: View>: View {
     let paper: Paper
+    var scale = 1.0
     @ViewBuilder let writing: Writing
 
     var body: some View {
         ZStack {
-            PaperSheet(paper: Paper.named("blush")?.plain ?? .blank)
-                .frame(width: 172, height: 206)
+            PaperSheet(paper: Paper.named("blush")?.plain ?? .blank, radius: Brand.Radius.swatch)
+                .frame(width: 172 * scale, height: 206 * scale)
                 .rotationEffect(.degrees(8))
-                .offset(x: 34, y: -2)
-            PaperSheet(paper: paper)
-                .overlay(alignment: .topLeading) { writing.padding(1).fadesOut(above: paper) }
-                .frame(width: 196, height: 234)
+                .offset(x: 34 * scale, y: -2 * scale)
+            PaperSheet(paper: paper, radius: Brand.Radius.swatch)
+                .overlay(alignment: .topLeading) { writing.padding(1).fadesOut(above: paper).clipShape(.rect(cornerRadius: Brand.Radius.swatch)) }
+                .frame(width: 196 * scale, height: 234 * scale)
                 .compositingGroup()
                 .brandDepth(.lifted)
                 .rotationEffect(.degrees(-4))
-                .offset(x: -10)
-            DeskPen(width: 20)
+                .offset(x: -10 * scale)
+            DeskPen(width: 20 * scale)
                 .rotationEffect(.degrees(13))
-                .offset(x: 112, y: 8)
+                .offset(x: 112 * scale, y: 8 * scale)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 242)
+        .frame(height: LatestSize.height * scale)
     }
 }
 
-private struct DeskHeading: View {
+struct DeskHeading: View {
     let name: LocalizedStringKey
-    init(_ name: LocalizedStringKey) { self.name = name }
+    let inset: CGFloat
+
+    init(_ name: LocalizedStringKey, inset: CGFloat = Brand.Space.inset) {
+        self.name = name
+        self.inset = inset
+    }
 
     var body: some View {
         Text(name)
             .brandType(.label)
             .foregroundStyle(Brand.Colors.onDesk)
-            .padding(.horizontal, Brand.Space.inset)
+            .padding(.horizontal, inset)
             .accessibilityAddTraits(.isHeader)
     }
 }

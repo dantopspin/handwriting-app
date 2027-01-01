@@ -9,8 +9,8 @@ final class HandStore {
     static let basics = ["Dear", "Grandma", "Thanks!", "I love it", "With you.", "flowers", "big box", "jacket,", "quiz up"]
     static let extras = ["ABCE", "FHJKL", "MNOP", "QRSUV", "XYZ", "1234567", "890?", "it's a-ok"]
 
-    /// Pen strokes for each phrase, in the units of its `WritingRow`.
-    private(set) var written: [String: [[InkPoint]]] = [:]
+    /// One letter for each box of a phrase.
+    private(set) var written: [String: [Glyph]] = [:]
     /// Changes when the user's handwriting does, so that pages redraw.
     private(set) var revision = 0
     var saveFailed = false
@@ -19,10 +19,13 @@ final class HandStore {
     private let library = HandLibrary()
 
     init(folder: URL = .applicationSupportDirectory) {
-        file = folder.appending(path: "words.json")
-        if let data = try? Data(contentsOf: file),
-           let saved = try? JSONDecoder().decode([String: [[InkPoint]]].self, from: data) {
-            written = saved
+        file = folder.appending(path: "letters.json")
+        // Before there was a box for each letter, a phrase was kept as one long row. That file is only ever read.
+        if let data = try? Data(contentsOf: folder.appending(path: "words.json")), let rows = try? JSONDecoder().decode([String: [[InkPoint]]].self, from: data) {
+            written = Dictionary(uniqueKeysWithValues: rows.map { ($0.key, WritingRow($0.key).glyphs(from: $0.value)) })
+        }
+        if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode([String: [Glyph]].self, from: data) {
+            written.merge(saved) { _, new in new }
         }
     }
 
@@ -38,10 +41,9 @@ final class HandStore {
 
     private var own: Hand {
         var versions: [Character: [Glyph]] = [:]
-        for (phrase, strokes) in written.sorted(by: { $0.key < $1.key }) {
-            let row = WritingRow(phrase)
-            for (box, glyph) in zip(row.boxes, row.glyphs(from: strokes)) where !glyph.isEmpty {
-                versions[box.character, default: []].append(glyph)
+        for (phrase, glyphs) in written.sorted(by: { $0.key < $1.key }) {
+            for (letter, glyph) in zip(phrase.filter { !$0.isWhitespace }, glyphs) where !glyph.isEmpty {
+                versions[letter, default: []].append(glyph)
             }
         }
         var hand = Hand()
@@ -49,14 +51,16 @@ final class HandStore {
         return hand
     }
 
-    func keep(_ strokes: [[InkPoint]], for phrase: String) {
-        written[phrase] = strokes
+    func keep(_ glyphs: [Glyph], for phrase: String) {
+        let before = written[phrase]
+        written[phrase] = glyphs
         revision += 1
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(written).write(to: file, options: .atomic)
             saveFailed = false
         } catch {
+            written[phrase] = before
             saveFailed = true
         }
     }

@@ -9,11 +9,14 @@ public struct Nib: Sendable, Equatable {
     public var speed: Double
     /// How much the width changes with direction, as with a broad fountain pen nib.
     public var slant: Double
+    /// Whether the paper shows through the line, as with a pencil.
+    public var isGrainy: Bool
 
-    public init(width: Double, speed: Double, slant: Double) {
+    public init(width: Double, speed: Double, slant: Double, isGrainy: Bool = false) {
         self.width = width
         self.speed = speed
         self.slant = slant
+        self.isGrainy = isGrainy
     }
 
     public static let plain = Nib(width: 1, speed: 0.12, slant: 0)
@@ -21,6 +24,7 @@ public struct Nib: Sendable, Equatable {
     public static let fountain = Nib(width: 1.1, speed: 0.14, slant: 0.38)
     public static let gel = Nib(width: 1, speed: 0.04, slant: 0)
     public static let feltTip = Nib(width: 1.65, speed: 0.06, slant: 0.1)
+    public static let pencil = Nib(width: 1.05, speed: 0.1, slant: 0.06, isGrainy: true)
 }
 
 /// Turns pen positions into the shape of the ink. Slow parts of a stroke are thicker, as with

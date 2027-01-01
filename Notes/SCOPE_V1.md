@@ -111,6 +111,29 @@ Known: $12k, zero ads, 15% Apple fee. Unclear: before or after the fee, and whic
 - In the drawings the signs ±, ×, √ and the fraction bar are drawn by us; everything else is the hand Easy
 - Found: the "4" of Tidy and Slender looks like a "y". Fix before launch
 
+**Pages on iPad drawn (approved by the user, 1 Jan 2027):** pages-ipad-light/dark.png. Not built yet.
+- Sideways: the latest page and "New page" on the left, all eight envelopes and "Earlier" on the right
+- Upright: the page, eight envelopes in one row, "Earlier", "New page" in the middle below. With no pages yet, the envelopes lie in two rows
+- No ruled lines behind the title, on iPhone too. Older drawings still show them
+
+**All pages, search and settings on iPad drawn (approved by the user, 1 Jan 2027):** more-screens-ipad-light/dark.png. Not built yet.
+- All pages: page pictures on the desk, newest first, four across sideways and three upright. No "Today" headings; the date stands under each page. Delete by holding a page
+- Search: the same pictures with the matching line below, the word in FFE066 with black letters, in dark too
+- Settings: a panel over the desk. On iPad it must say "Your handwriting stays on this iPad"; the app still says iPhone
+
+**Eleven new features drawn for iPhone (approved by the user, 1 Jan 2027):** penhand-features-first/next-iphone-light/dark.png.
+- Add sheet: "Worksheet" is new, and "PDF, Word or PowerPoint" replaces "PDF or Word file"
+- "Aa" beside Add: Title, Text, Bullets, Numbers and left, middle, right for the line you are on
+- Words chosen: Highlight, Underline, Bold, Cross out, Rewrite. A round Undo beside Send, only when there is something to undo
+- Pen sheet: Pencil is the fifth pen; "Draw on the page" opens pen, circle, box, arrow and eraser
+- Paper sheet: two new groups, "Yours" (a photo of your own paper) and "New or used" (new, folded, creased, old)
+- Send sheet: "A card for each name", and "PDF, Word, ink only"
+- Worksheet: a photo, its blanks outlined, tap one and type
+- iPad versions are not drawn yet
+- Built 1 Jan 2027, not yet seen running: titles, lists and alignment; your own paper; a card for each name (up to 60 at a time; needs a greeting like "Dear Alex,"; the row is in the old share sheet until the new Send screen is built)
+- Ł and other letters a hand lacks are left out of a name. That card comes to the top with a note
+- Built 1 Jan 2027, not yet seen running: Cross out, Undo, Pencil, PowerPoint. "Draw on the page" is not in the Pen sheet until drawing is built
+
 **Pen engine, 31 Dec 2026:** marks, formulas and tables are built and tested in all eight hands; no app screens yet.
 - Pages are made of blocks: text, formula, table. Marks point at words by their position.
 - Formulas are typed on one line ("(1/2 + 3)/√x") or built from parts. Long ones continue before "=", then shrink.
@@ -143,3 +166,10 @@ eye, writing animation, our own names. Known: Shadows Into Light "!" joins the y
 - 50 hands in the app, 31 Dec 2026: 42 made from open fonts (HandTest/HandFonts: fonts, licences, trace.swift, make.py with the hand repairs), under our own names, with credits and both licences in Settings > Credits. Groups: Flowing, Quick and everyday, Clear and friendly. All signs, accents, digits, maths and tables checked in every one (62 engine tests pass; letter maps, digits and one formula looked at by eye). iPhone simulator reading test, 6 languages, 2 pages each: 121 of 11,676 words misread (1.0%); 19 hands had none, Recess (21) and Meadow (16) had the most.
 - Ready texts in the app, 31 Dec 2026: an occasion opens a grid (blank page first), as in the approved drawing; also "Ready text" on the Add sheet. Texts are in Escritoire/ReadyTexts.json, made from ready-texts.md. Words in [brackets] are blanks: the first is selected, "Next blank" goes on, and "Write it" asks about open ones (fill in, or leave dots). Not drawn before: "Next blank", that question, and the paper, ink, pen and hand of Birthday (warm cream, blue gel, Journal) and Holidays (pale green, bottle green, Academy). English only; the other five languages still need texts and native readers.
 - Papers (31 Dec 2026): 139 = 24 approved earlier + 115 patterns, all approved. Screen approved (paper-screen-*.jpg, source in papers/) and built for iPhone; the iPad layout waits: a sheet over the letter, papers that suit the occasion first, one row of 12 group names to jump with, three across. iPad: beside the page, or in a row under it. Pattern Monster's MIT notice is in the credits. Papers are in Escritoire/Papers.json, made by papers/make_app.py. Pattern shading is mixed into solid colours, because PDFs drop see-through gradients.
+- New look, 1 Jan 2027, approved by the user (drawings/apple-style-*.png). It replaces the wooden desk, the serif titles and the old blue: system type, plain ground, blue #1B55C4. In the code: home as a pile, first letter, new letter, ready letters with fields, writing in ink while typing, one panel for hand, ink and paper, cards as a grid, settings. Each paper has one fixed writing size, so nothing moves while typing. Not yet: birthday reminders. To draw first: iPad. First checked on the Mac only; for the simulator see below.
+- Send screen, 1 Jan 2027, in the code: the letter in its envelope, then Film, Picture or Print and one button. The film is an MP4 of the pen writing (at most about 18 seconds, about 10 MB, made in 2 to 3 seconds on the Mac). Save, copy, PDF, ink only and a card for each name are in the "..." menu. Home: letters that don't fit the pile are behind an "n more" edge. Checked on the Mac only.
+- Your handwriting, 1 Jan 2027, in the code: one large box for each letter, the next one ringed in blue. Each box is kept as its own letter (letters.json); handwriting saved before as rows (words.json) is still read and never changed. Any phrase can be written again from the overview. Checked on the Mac with made-up strokes only.
+- Pro, 1 Jan 2027, approved by the user (drawings/pro-page-stamps.png) and in the code: three stamps in a panel over the letter being sent, with words for what was tapped. Free: film and picture, with "Written with Letters" at the foot of each page (the name is a stand-in, `PageExport.mark`). Pro: no mark, PDF, print, ink only, and the same for a card for each name. After paying the envelope turns over and gets the stamp; so does every letter sent with Pro. Product ids: pro.year, pro.month (first month cheaper), pro.good. `Pro.storekit` holds pretend prices for running from Xcode. Buying, backing out, cancelling, refunds and restoring were tested on the iPhone 18 Pro simulator with Apple's pretend purchases; real ones need App Store Connect. Before launch: the three products in App Store Connect, and a privacy page on the web. Desk picture is not built.
+- Cosmetic polish, 1 Jan 2027, in the code: every line icon is now an Apple symbol in one size and weight (`LineIcon` in ToolBar.swift); the 24 hand-drawn ones and the old desk picture were deleted. Sheets of paper share one corner, things fade out behind the buttons at the foot (`fadesIntoDesk`), and envelopes have paper grain.
+- iPhone 18 Pro simulator, 1 Jan 2027: the new look, buying Pro, typing, sending, saving to Photos, a card for each name and the letter boxes (first three phrases) were gone through by automatic taps. Found and fixed: fast typing lost letters (29 of 154; now none), a darker band across the page after the keyboard opened, the first question was under the Settings button, pages of only dots had dots as their title, and Pro was not checked again on coming back to the app. Not tried: a real phone, real money, sending to another app, print and PDF with Pro, the iPad.
+- Inks, sizes and page breaks, 1 Jan 2027, approved by the user (drawings/inks-sizes-colors-page-breaks.png) and in the code: 11 inks or any colour, a colour for one word, small, normal or large lines, six page sizes, "New page" on the Add sheet. Pages are now real sheets: what doesn't fit goes on to the next one, and pictures, PDFs and films have one image or page for each sheet. The page also follows the cursor when the keyboard comes up.

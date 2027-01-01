@@ -14,6 +14,8 @@ nonisolated struct Paper: Decodable, Identifiable, Hashable, Sendable {
     let ruling: Ruling?
     let border: Border?
     let pattern: Pattern?
+    /// Somebody's own sheet: the name of its picture.
+    var photo: String?
 
     static func == (a: Paper, b: Paper) -> Bool { a.id == b.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
@@ -53,9 +55,12 @@ nonisolated struct Paper: Decodable, Identifiable, Hashable, Sendable {
     private static let byGroup = Dictionary(grouping: all, by: \.group)
     static let blank = Paper(id: "white", name: "White", group: .plain, top: "FFFFFF", bottom: "FAFAF9", ruling: nil, border: nil, pattern: nil)
 
-    static func named(_ id: String) -> Paper? { byID[id] }
+    static func named(_ id: String) -> Paper? { byID[id] ?? (id.isEmpty ? nil : OwnPapers.all.first { $0.id == id }) }
 
     /// The same sheet with nothing printed on it.
+    /// The colours of the bare sheet, from its top to its foot.
+    var shade: [Color] { [top, bottom].map { Color(hex: UInt32($0, radix: 16) ?? 0xFFFFFF) } }
+
     var plain: Paper { Paper(id: id + " plain", name: name, group: group, top: top, bottom: bottom, ruling: nil, border: nil, pattern: nil) }
 
     var colors: (top: Color, bottom: Color) { (Color(cgColor: .hex(top)), Color(cgColor: .hex(bottom))) }
@@ -74,32 +79,47 @@ nonisolated struct Paper: Decodable, Identifiable, Hashable, Sendable {
 
     private static let borderInset = 64.0
 
-    func style(neatness: Double) -> PageStyle {
-        var style = PageStyle(margin: 96, largestXHeight: 34, smallestXHeight: 23, lineHeight: 3.6, minimumHeight: 1180, emptyLine: 0.75, neatness: neatness)
+    /// The writing has one size on each paper, whatever is written. So no word moves while another is typed.
+    func style(neatness: Double, size: PageSize = .usual) -> PageStyle {
+        var style = PageStyle(margin: 96, largestXHeight: 26, smallestXHeight: 26, lineHeight: 3.6, minimumHeight: 1180, emptyLine: 0.75, neatness: neatness)
         if let ruling {
             style.lineHeight = ruling == .wide ? 4.4 : 3.4
             // Everything keeps to the printed lines.
             style.emptyLine = 1
             if ruling == .margin || ruling == .legal { style.indent = 134 }
         }
+        if photo != nil {
+            // Most sheets have something along their edges.
+            style.margin = 128
+            style.headroom = 128
+            (style.largestXHeight, style.smallestXHeight) = (24.5, 24.5)
+        }
         if border != nil {
             style.margin = 128
             style.headroom = 128
-            style.largestXHeight = 32
+            (style.largestXHeight, style.smallestXHeight) = (24.5, 24.5)
         }
         switch pattern?.place {
         case .frame:
             style.margin = 160
             style.headroom = 160
-            style.largestXHeight = 28.5
-            style.smallestXHeight = 20
+            (style.largestXHeight, style.smallestXHeight) = (22.5, 22.5)
         case .rows:
             style.margin = 120
             style.headroom = 215
-            style.largestXHeight = 30
-            style.smallestXHeight = 21
+            (style.largestXHeight, style.smallestXHeight) = (24, 24)
         case .all, nil: break
         }
+        if size == .envelope {
+            // It is wide and low: a name and an address have to fit.
+            style.largestXHeight *= 0.78
+            style.smallestXHeight *= 0.78
+        }
+        let close = PageSize.closeness(height: size.height)
+        style.headroom *= close
+        style.sheetHeight = size.height
+        // The writing stays off whatever is printed along the foot of a sheet.
+        style.footroom = max((style.headroom + 2.4 * style.largestXHeight) * 0.62, edge * close + 1.6 * style.largestXHeight, PageExport.markRoom + 1.5 * style.largestXHeight)
         return style
     }
 
@@ -179,8 +199,32 @@ nonisolated struct Paper: Decodable, Identifiable, Hashable, Sendable {
     func draw(in context: CGContext, height: Double, thinnest: Double = 0) {
         let area = CGRect(x: 0, y: 0, width: 1000, height: height)
         shade(area, in: context)
+        if let photo, let image = OwnPapers.picture(photo) { draw(image, in: context, area: area) }
         if let pattern { draw(pattern, in: context, area: area) }
         if let border { draw(border, in: context, area: area, thinnest: thinnest) }
+    }
+
+    /// The picture is as wide as the sheet. A longer page goes on with the same sheet, every other one upside down, so that the edges meet.
+    private func draw(_ image: CGImage, in context: CGContext, area: CGRect) {
+        let own = area.width * Double(image.height) / Double(image.width)
+        // A little longer is only stretched.
+        let height = area.height > own && area.height <= own * 1.25 ? area.height : own
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.clip(to: area)
+        context.interpolationQuality = .high
+        for (number, top) in stride(from: 0, to: area.height, by: height).enumerated() {
+            context.saveGState()
+            // Pictures are drawn with y pointing up.
+            if number.isMultiple(of: 2) {
+                context.translateBy(x: 0, y: top + height)
+                context.scaleBy(x: 1, y: -1)
+            } else {
+                context.translateBy(x: 0, y: top)
+            }
+            context.draw(image, in: CGRect(x: 0, y: -0.5, width: area.width, height: height + 1))
+            context.restoreGState()
+        }
     }
 
     /// The bare sheet. Only solid colours: a PDF would draw a see-through gradient as a solid one.
@@ -199,17 +243,18 @@ nonisolated struct Paper: Decodable, Identifiable, Hashable, Sendable {
         case .all:
             fill(area, with: tile, origin: .zero, paths, pattern, in: context)
         case .frame:
+            let close = PageSize.closeness(height: area.height)
             tile = CGSize(width: whole(area.width, tile.width), height: whole(area.height, tile.height))
             fill(area, with: tile, origin: .zero, paths, pattern, in: context)
             context.saveGState()
-            context.clip(to: area.insetBy(dx: 74, dy: 74))
+            context.clip(to: area.insetBy(dx: 74 * close, dy: 74 * close))
             shade(area, in: context)
             context.restoreGState()
             context.setStrokeColor(.hex(pattern.line ?? top))
             context.setLineWidth(2.5)
-            context.stroke(area.insetBy(dx: 85, dy: 85))
+            context.stroke(area.insetBy(dx: 85 * close, dy: 85 * close))
         case .rows:
-            let from = pattern.from ?? 0, band = 132.0, inset = 26.0
+            let close = PageSize.closeness(height: area.height), from = pattern.from ?? 0, band = 132 * close, inset = 26 * close
             let stretch = band / (((pattern.to ?? 1) - from) * pattern.height)
             tile = CGSize(width: whole(area.width, pattern.width * stretch), height: pattern.height * stretch)
             for y in [inset, area.maxY - inset - band] {
@@ -261,7 +306,7 @@ nonisolated struct Paper: Decodable, Identifiable, Hashable, Sendable {
             context.strokePath()
             context.restoreGState()
         }
-        let inset = Self.borderInset, navy = "14213D"
+        let inset = Self.borderInset * PageSize.closeness(height: area.height), navy = "14213D"
         switch border {
         case .navy: frame(inset, 4, navy)
         case .double: frame(inset - 16, 5.5, navy); frame(inset + 4, 2.4, navy)
@@ -285,7 +330,7 @@ nonisolated struct Paper: Decodable, Identifiable, Hashable, Sendable {
     }
 }
 
-nonisolated private extension CGColor {
+nonisolated extension CGColor {
     static func hex(_ text: String) -> CGColor {
         let value = UInt32(text, radix: 16) ?? 0
         return CGColor(srgbRed: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255, alpha: 1)
@@ -391,7 +436,7 @@ struct PaperFace: View {
     @Environment(\.displayScale) private var displayScale
     @State private var last: CGImage?
 
-    private var isPrinted: Bool { paper.pattern != nil || paper.border != nil || isSample && paper.ruling != nil }
+    private var isPrinted: Bool { paper.pattern != nil || paper.border != nil || paper.photo != nil || isSample && paper.ruling != nil }
 
     var body: some View {
         let colors = paper.colors
@@ -419,5 +464,12 @@ struct PaperFace: View {
         let most = 9_000_000.0, pixels = size.width * size.height * displayScale * displayScale
         let scale = pixels > most ? displayScale * (most / pixels).squareRoot() : displayScale
         return PaperPrints.Key(paper: paper.id, width: Int((size.width * scale).rounded()), height: Int((size.height * scale).rounded()), isSample: isSample, scale: scale)
+    }
+}
+
+nonisolated extension Paper {
+    /// A sheet somebody photographed.
+    init(photo: String, name: String, top: String, bottom: String) {
+        self.init(id: photo, name: name, group: .plain, top: top, bottom: bottom, ruling: nil, border: nil, pattern: nil, photo: photo)
     }
 }

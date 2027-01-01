@@ -3,7 +3,8 @@ import Foundation
 
 /// A part of a page, from top to bottom.
 public enum Block: Codable, Sendable, Equatable {
-    case text(String)
+    /// The styles are for its lines from the top. Lines without one are plain.
+    case text(String, styles: [LineStyle] = [])
     case formula(Formula)
     case table(Table)
 }
@@ -26,6 +27,9 @@ public struct Mark: Codable, Sendable, Equatable {
         case highlight(Highlighter)
         case underline
         case bold
+        case crossOut
+        /// Words in a color of their own. The page's owner knows what the name stands for.
+        case ink(String)
     }
 
     public var kind: Kind

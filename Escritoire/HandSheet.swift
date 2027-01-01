@@ -5,7 +5,6 @@ struct HandSheet: View {
     let letter: Letter
     let choose: (HandChoice) -> Void
     @Environment(HandStore.self) private var hands
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isWritingHand = false
 
@@ -39,7 +38,6 @@ struct HandSheet: View {
         } tile: { hand in
             HandTile(hand: hand, isOn: hand == letter.hand, text: words, ink: letter.ink) { choose(hand) }
         }
-        .panel("Hand") { dismiss() }
         .sensoryFeedback(.selection, trigger: letter.hand)
         .fullScreenCover(isPresented: $isWritingHand) {
             YourHandView { choose(.mine) }
@@ -58,7 +56,7 @@ struct HandSheet: View {
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Brand.Colors.textQuiet)
+                Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(Brand.Colors.textQuiet)
             }
             .padding(Brand.Space.item)
             .background(Brand.Colors.surface, in: .rect(cornerRadius: Brand.Radius.tile))
@@ -117,7 +115,7 @@ struct HandTile: View {
                 HandLine(text: text, hand: hand, ink: ink, color: Brand.Colors.text, alignment: .leading)
                     .frame(height: 34)
                 Text(hand.name)
-                    .font(.system(.footnote, design: .serif, weight: isOn ? .semibold : .regular))
+                    .font(.system(.footnote, weight: isOn ? .semibold : .regular))
                     .foregroundStyle(isOn ? Brand.Colors.action : Brand.Colors.textQuiet)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

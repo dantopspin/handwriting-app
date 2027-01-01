@@ -14,6 +14,8 @@ final class Letter {
     var neatness: Double = 0.6
     /// Empty for the paper of the occasion.
     var paperID: String = ""
+    /// Empty for the size people use where they live.
+    private(set) var sizeName: String = ""
     var seed: Int = 1
     /// How often each word was rewritten by the spelling check.
     var attempts: [Int: Int] = [:]
@@ -41,11 +43,13 @@ final class Letter {
             .first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? ""
         guard ReadyText.ranges(in: first).isEmpty else { return occasion.name }
         var line = first.trimmingCharacters(in: .whitespaces)
+        // The dot or number of a list is no part of the name.
+        line = String(line.dropFirst(StyledText.prefix(of: line)?.count ?? 0))
         if line.count < 40, let greeting = ["Dear ", "Hi ", "Hello "].first(where: { line.hasPrefix($0) }) {
             line = String(line.dropFirst(greeting.count))
         }
         while let last = line.last, ",:;".contains(last) { line.removeLast() }
-        return line.isEmpty ? occasion.name : String(line.prefix(60))
+        return line.isEmpty || line.isOnlyDots ? occasion.name : String(line.prefix(60))
     }
 
     /// Text, formulas and tables from top to bottom. `text` always has all of it as plain text, for titles and search.
@@ -55,7 +59,7 @@ final class Letter {
             return [PagePart(content: .text(text))]
         }
         set {
-            let isOnlyText = newValue.count == 1 && newValue[0].isText
+            let isOnlyText = newValue.count == 1 && newValue[0].isText && newValue[0].lines == nil
             partData = isOnlyText ? Data() : (try? JSONEncoder().encode(newValue)) ?? partData
             text = newValue.map(\.plain).joined(separator: "\n")
         }
@@ -64,14 +68,61 @@ final class Letter {
     /// What the pen writes.
     var blocks: [Block] { parts.compactMap(\.block) }
 
-    /// Highlighter, underline and bold, by the positions of the words.
+    /// Highlighter, underline, bold and crossed out, by the positions of the words.
     var marks: [Mark] {
         get { (try? JSONDecoder().decode([Mark].self, from: markData)) ?? [] }
         set { markData = newValue.isEmpty ? Data() : (try? JSONEncoder().encode(newValue)) ?? Data() }
     }
 
+    /// Everything that can be changed on a written page, to go back to it later.
+    struct Version: Equatable {
+        fileprivate(set) var text: String, partData: Data, markData: Data
+        fileprivate(set) var hand: HandChoice, pen: PenKind, ink: InkColor, neatness: Double, paperID: String, sizeName: String, seed: Int
+        var attempts: [Int: Int]
+
+        /// The same page, except for its marks and the words that were written again.
+        func hasSameWriting(as other: Version) -> Bool {
+            var copy = self
+            (copy.markData, copy.attempts) = (other.markData, other.attempts)
+            return copy == other
+        }
+
+        /// Somebody is moving through the color picker.
+        func differsOnlyInOwnInk(from other: Version) -> Bool {
+            func isOwn(_ mark: Mark) -> Bool { if case .ink(let name) = mark.kind { InkColor(rawValue: name)?.isOwn == true } else { false } }
+            func others(_ data: Data) -> [Mark] { ((try? JSONDecoder().decode([Mark].self, from: data)) ?? []).filter { !isOwn($0) } }
+            var copy = self
+            (copy.ink, copy.markData) = (other.ink, other.markData)
+            guard copy == other else { return false }
+            return ink == other.ink ? markData != other.markData && others(markData) == others(other.markData)
+                : ink.isOwn && markData == other.markData
+        }
+
+        func differsOnlyInNeatness(from other: Version) -> Bool {
+            var copy = self
+            (copy.neatness, copy.attempts) = (other.neatness, other.attempts)
+            return copy == other && neatness != other.neatness
+        }
+    }
+
+    var version: Version {
+        get {
+            Version(text: text, partData: partData, markData: markData, hand: hand, pen: pen, ink: ink, neatness: neatness, paperID: paperID, sizeName: sizeName,
+                    seed: seed, attempts: attempts)
+        }
+        set {
+            (text, partData, markData) = (newValue.text, newValue.partData, newValue.markData)
+            (hand, pen, ink, neatness) = (newValue.hand, newValue.pen, newValue.ink, newValue.neatness)
+            (paperID, sizeName, seed, attempts) = (newValue.paperID, newValue.sizeName, newValue.seed, newValue.attempts)
+        }
+    }
+
     var paper: Paper { Paper.named(paperID) ?? occasion.paper }
-    var style: PageStyle { paper.style(neatness: neatness) }
+    var size: PageSize {
+        get { PageSize(rawValue: sizeName) ?? .usual }
+        set { sizeName = newValue == .usual ? "" : newValue.rawValue }
+    }
+    var style: PageStyle { paper.style(neatness: neatness, size: size) }
 }
 
 /// What a page is for. It only chooses the starting paper, pen and ink.
@@ -175,34 +226,6 @@ nonisolated enum Occasion: String, Codable, CaseIterable, Identifiable, Sendable
     }
 }
 
-nonisolated enum InkColor: String, Codable, CaseIterable, Identifiable, Sendable {
-    case blueBlack, black, blue, claret, bottle, sepia
-
-    var id: Self { self }
-
-    var name: String {
-        switch self {
-        case .blueBlack: "Blue-black"
-        case .black: "Black"
-        case .blue: "Blue"
-        case .claret: "Claret"
-        case .bottle: "Bottle green"
-        case .sepia: "Sepia"
-        }
-    }
-
-    var color: Color {
-        switch self {
-        case .blueBlack: Color(red: 0.078, green: 0.129, blue: 0.239)
-        case .black: Color(red: 0.078, green: 0.078, blue: 0.078)
-        case .blue: Color(red: 0.114, green: 0.247, blue: 0.659)
-        case .claret: Color(red: 0.431, green: 0.078, blue: 0.157)
-        case .bottle: Color(red: 0.122, green: 0.239, blue: 0.188)
-        case .sepia: Color(red: 0.353, green: 0.227, blue: 0.118)
-        }
-    }
-}
-
 nonisolated extension Highlighter {
     var color: Color {
         switch self {
@@ -224,7 +247,7 @@ nonisolated extension Highlighter {
 }
 
 nonisolated enum PenKind: String, Codable, CaseIterable, Identifiable, Sendable {
-    case ballpoint, fountain, gel, feltTip
+    case ballpoint, fountain, gel, feltTip, pencil
 
     var id: Self { self }
 
@@ -234,6 +257,14 @@ nonisolated enum PenKind: String, Codable, CaseIterable, Identifiable, Sendable 
         case .fountain: "Fountain"
         case .gel: "Gel"
         case .feltTip: "Felt tip"
+        case .pencil: "Pencil"
+        }
+    }
+
+    var inks: [InkColor] {
+        switch self {
+        case .pencil: [.graphite, .black, .blue, .claret, .bottle, .sepia, .sky, .teal, .violet, .rose, .red]
+        default: [.blueBlack, .black, .blue, .claret, .bottle, .sepia, .sky, .teal, .violet, .rose, .red]
         }
     }
 
@@ -243,6 +274,7 @@ nonisolated enum PenKind: String, Codable, CaseIterable, Identifiable, Sendable 
         case .fountain: .fountain
         case .gel: .gel
         case .feltTip: .feltTip
+        case .pencil: .pencil
         }
     }
 }
@@ -283,4 +315,9 @@ nonisolated enum HandChoice: String, Codable, CaseIterable, Identifiable, Sendab
     }
 
     var name: String { self == .mine ? "Your handwriting" : rawValue.capitalized }
+}
+
+extension String {
+    /// Dots to write on, or other signs without a word.
+    nonisolated var isOnlyDots: Bool { allSatisfy { $0.isPunctuation || $0.isWhitespace } }
 }

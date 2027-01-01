@@ -4,20 +4,19 @@ import SwiftUI
 struct PenSheet: View {
     @Bindable var letter: Letter
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.dismiss) private var dismiss
+    /// The ink to go back to after trying the pencil.
+    @State private var inkBefore: InkColor?
 
     var body: some View {
         ScrollView {
             VStack(spacing: Brand.Space.group) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Brand.Space.item, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : 4),
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Brand.Space.pair, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : PenKind.allCases.count),
                           spacing: Brand.Space.inset) {
                     ForEach(PenKind.allCases) { pen in penButton(pen) }
                 }
-                HStack {
-                    ForEach(InkColor.allCases) { ink in
-                        inkButton(ink)
-                        if ink != InkColor.allCases.last { Spacer(minLength: 0) }
-                    }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 6), spacing: Brand.Space.pair) {
+                    ForEach(letter.pen.inks) { ink in InkDot(ink: ink, isOn: letter.ink == ink) { letter.ink = ink } }
+                    AnyInkDot(ink: letter.ink) { letter.ink = $0 }
                 }
                 VStack(spacing: Brand.Space.bind) {
                     SideBySide {
@@ -40,7 +39,6 @@ struct PenSheet: View {
             .padding(.bottom, Brand.Space.inset)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .panel("Pen", detent: .custom(Panel.Short.self)) { dismiss() }
         .sensoryFeedback(.selection, trigger: letter.pen)
         .sensoryFeedback(.selection, trigger: letter.ink)
     }
@@ -53,22 +51,36 @@ struct PenSheet: View {
         }
     }
 
+    /// A pencil starts grey, and the other pens have no grey.
+    private func choose(_ pen: PenKind) {
+        guard pen != letter.pen else { return }
+        if pen == .pencil {
+            inkBefore = letter.ink
+            letter.ink = .graphite
+        } else if !letter.ink.isOwn, !pen.inks.contains(letter.ink) {
+            letter.ink = inkBefore ?? letter.occasion.ink
+        }
+        letter.pen = pen
+    }
+
     private func penButton(_ pen: PenKind) -> some View {
         let isOn = letter.pen == pen
         return Button {
-            withAnimation(.snappy) { letter.pen = pen }
+            withAnimation(.snappy) { choose(pen) }
         } label: {
-            VStack(spacing: 9) {
+            VStack(spacing: Brand.Space.pair) {
                 Color.clear
                     .frame(height: 160)
                     .overlay(alignment: .top) {
                         PenDrawing(kind: pen).frame(width: 48, height: 190).offset(y: isOn ? 14 : 48)
                     }
-                    .clipShape(.rect(cornerRadius: 20))
-                    .well(radius: 20)
+                    // The pen goes down into the shade of its tray.
+                    .mask { LinearGradient(stops: [.init(color: .black, location: 0.72), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
+                    .well(radius: Brand.Radius.tile)
+                    .overlay { if isOn { RoundedRectangle(cornerRadius: Brand.Radius.tile).strokeBorder(Brand.Colors.action, lineWidth: Brand.Size.ring) } }
                 Text(pen.name)
-                    .font(.system(.callout, design: .serif, weight: isOn ? .semibold : .regular))
-                    .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                    .font(.system(.footnote, weight: isOn ? .semibold : .regular))
+                    .foregroundStyle(isOn ? Brand.Colors.action : Brand.Colors.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
@@ -76,23 +88,6 @@ struct PenSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-
-    private func inkButton(_ ink: InkColor) -> some View {
-        Button { letter.ink = ink } label: {
-            // On paper, where every ink can be told from the others.
-            Circle()
-                .fill(Material3D.gradient(Color(hex: 0xFFFDF6), Color(hex: 0xF4ECDA)))
-                .brandDepth(.rest)
-                .overlay { HandLine(text: "a", hand: .easy, ink: ink).frame(width: 20, height: 20) }
-                .padding(5)
-                .overlay { if letter.ink == ink { Circle().strokeBorder(Brand.Colors.action, lineWidth: Brand.Size.ring) } }
-                .frame(width: 44, height: 44)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(ink.name)
-        .accessibilityAddTraits(letter.ink == ink ? .isSelected : [])
     }
 }
 
@@ -109,6 +104,7 @@ private struct PenDrawing: View {
         case .fountain: (tone(Color(red: 0.055, green: 0.125, blue: 0.278)), tone(Color(red: 0.122, green: 0.247, blue: 0.498)), Color(red: 0.435, green: 0.576, blue: 0.863))
         case .gel: (tone(Color(red: 0.231, green: 0.027, blue: 0.075)), tone(Color(red: 0.431, green: 0.078, blue: 0.157)), Color(red: 0.753, green: 0.376, blue: 0.478))
         case .feltTip: (tone(Color(red: 0.043, green: 0.114, blue: 0.082)), tone(Color(red: 0.122, green: 0.239, blue: 0.188)), Color(red: 0.42, green: 0.612, blue: 0.518))
+        case .pencil: (Color(red: 0.663, green: 0.467, blue: 0.165), Color(red: 0.867, green: 0.635, blue: 0.235), Color(red: 0.965, green: 0.824, blue: 0.486))
         }
     }
 
@@ -157,6 +153,20 @@ private struct PenDrawing: View {
                 tip.addLine(to: CGPoint(x: 29, y: 36))
                 canvas.fill(tip, with: .color(colors.middle))
                 canvas.fill(shape([(14, 58), (17, 36), (31, 36), (34, 58)]), with: .color(colors.dark))
+            case .pencil:
+                canvas.fill(shape([(12, 62), (21.5, 22), (26.5, 22), (36, 62)]), with: .color(Color(red: 0.918, green: 0.816, blue: 0.643)))
+                canvas.fill(shape([(21.5, 22), (24, 11), (26.5, 22)]), with: .color(Color(red: 0.227, green: 0.231, blue: 0.251)))
+                // The paint ends in waves where the wood was sharpened.
+                var paint = Path()
+                paint.move(to: CGPoint(x: 12, y: 200))
+                paint.addLine(to: CGPoint(x: 12, y: 60))
+                for left in stride(from: 12.0, to: 36, by: 6) { paint.addQuadCurve(to: CGPoint(x: left + 6, y: 60), control: CGPoint(x: left + 3, y: 54)) }
+                paint.addLine(to: CGPoint(x: 36, y: 200))
+                canvas.fill(paint, with: across(barrel, 12, 36))
+                for x in [19.0, 29] {
+                    canvas.stroke(Path { $0.move(to: CGPoint(x: x, y: 60)); $0.addLine(to: CGPoint(x: x, y: 200)) }, with: .color(colors.dark.opacity(0.5)), lineWidth: 1)
+                }
+                return
             }
             canvas.fill(Path(roundedRect: CGRect(x: 12, y: 58, width: 24, height: 140), cornerRadius: 3), with: across(barrel, 12, 36))
             canvas.fill(Path(CGRect(x: 12, y: 72, width: 24, height: 5)), with: across(gold, 12, 36))

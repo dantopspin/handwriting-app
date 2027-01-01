@@ -35,12 +35,10 @@ nonisolated struct ReadyText: Decodable, Identifiable, Hashable, Sendable {
     }
 }
 
-/// What to start with: an empty page, or one of the ready texts of an occasion.
+/// The ready texts of an occasion.
 struct ReadyTextGrid: View {
     let occasion: Occasion
     let hand: HandChoice
-    /// Nil leaves the empty page out.
-    var blank: (() -> Void)?
     let choose: (ReadyText) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -48,13 +46,8 @@ struct ReadyTextGrid: View {
         ScrollView {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Brand.Space.inset, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2),
                       spacing: Brand.Space.group) {
-                if let blank {
-                    tile("Blank page", action: blank) {
-                        Image(.Icons.plus).foregroundStyle(occasion.ink.color).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    }
-                }
                 ForEach(ReadyText.all(for: occasion)) { ready in
-                    tile(ready.title) { choose(ready) } content: { ReadyPreview(ready: ready, hand: hand) }
+                    tile(ready.title) { choose(ready) } content: { TextPreview(text: ready.onPaper, id: ready.id, occasion: ready.occasion, hand: hand) }
                         .accessibilityHint(ready.text)
                 }
             }
@@ -67,13 +60,12 @@ struct ReadyTextGrid: View {
     private func tile(_ name: String, action: @escaping () -> Void, @ViewBuilder content: () -> some View) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: Brand.Space.pair) {
-                PaperSheet(paper: occasion.paper)
-                    .overlay { content() }
+                PaperSheet(paper: occasion.paper, radius: Brand.Radius.swatch)
+                    .overlay { content().clipShape(.rect(cornerRadius: Brand.Radius.swatch)) }
                     .aspectRatio(0.86, contentMode: .fit)
                 Text(name)
                     .brandType(.name)
-                    // With a blank page to choose, it lies on the desk.
-                    .foregroundStyle(blank == nil ? Brand.Colors.text : Brand.Colors.onDesk)
+                    .foregroundStyle(Brand.Colors.text)
                     .multilineTextAlignment(.leading)
             }
             .contentShape(.rect)
@@ -86,9 +78,11 @@ struct ReadyTextGrid: View {
     }
 }
 
-/// A ready text as the pen would write it.
-private struct ReadyPreview: View {
-    let ready: ReadyText
+/// A text as the pen would write it, on the paper of its occasion.
+struct TextPreview: View {
+    let text: String
+    let id: Int
+    let occasion: Occasion
     let hand: HandChoice
     @Environment(HandStore.self) private var hands
     @State private var drawing: PageDrawing?
@@ -96,19 +90,18 @@ private struct ReadyPreview: View {
     var body: some View {
         GeometryReader { area in
             if let drawing {
-                PageInk(drawing: drawing, ink: ready.occasion.ink, paper: ready.occasion.paper)
+                PageInk(drawing: drawing, ink: occasion.ink, paper: occasion.paper)
                     .frame(width: area.size.width,
                            height: max(area.size.height, area.size.width * drawing.page.size.height / drawing.page.size.width))
             }
         }
         .clipped()
         .padding(1)
-        .fadesOut(above: ready.occasion.paper)
+        .fadesOut(above: occasion.paper)
         .accessibilityHidden(true)
-        .task(id: "\(hand.rawValue) \(hand == .mine ? hands.revision : 0)") {
-            let style = ready.occasion.paper.style(neatness: 0.6)
-            let new = await PageDrawing.make([.text(Hand.penText(ready.onPaper))], hand: await hands.hand(hand), style: style, seed: ready.id,
-                                             attempts: [:], nib: ready.occasion.pen.nib)
+        .task(id: "\(hand.rawValue) \(hand == .mine ? hands.revision : 0) \(text)") {
+            let new = await PageDrawing.make([.text(Hand.penText(text))], hand: await hands.hand(hand), style: occasion.paper.style(neatness: 0.6), seed: id,
+                                             attempts: [:], nib: occasion.pen.nib)
             if !Task.isCancelled { drawing = new }
         }
     }

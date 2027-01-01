@@ -3,7 +3,7 @@ import Foundation
 
 public struct PlacedStroke: Sendable, Equatable {
     public var points: [InkPoint]
-    /// Its word's position in the text, or `PlacedStroke.noWord` for formulas, underlines and tables' lines.
+    /// Its word's position in the text, or `PlacedStroke.noWord` for formulas, drawn lines and tables' lines.
     public var word: Int
     /// The writing line it is on, counted from the top of the page.
     public var row: Int
@@ -12,6 +12,8 @@ public struct PlacedStroke: Sendable, Equatable {
     public var end: Double
     /// Line width, compared with the page's pen. More for bold words.
     public var weight = 1.0
+    /// The color of a word that has its own, or nil for the page's ink.
+    public var ink: String?
 
     public static let noWord = -1
 }
@@ -30,6 +32,41 @@ public struct Page: Sendable, Equatable {
     public var highlights: [Highlight] = []
     /// Writing lines that stay on one sheet: those of a formula, or of a table.
     public var blocks: [Range<Int>] = []
+    /// Every typed line of text, also the empty ones.
+    public var lines: [Line] = []
+    /// For each word, where it begins and where each of its characters ends, from the left edge of the page.
+    public var stops: [Int: [Double]] = [:]
+
+    /// How large each writing line is, beside the letters of the page. Lines after the last one have the normal size.
+    public var sizes: [Double] = []
+    /// The sheets of paper, from the top. Empty for a page that grows with its text.
+    public var sheets: [Sheet] = []
+
+    func size(of row: Int) -> Double { sizes.indices.contains(row) ? sizes[row] : 1 }
+
+    public struct Sheet: Sendable, Equatable {
+        /// Its writing lines.
+        public var rows: Range<Int>
+        /// Where it begins on the page.
+        public var top: Double
+        public var height: Double
+        /// The height of its first writing line, from its own top.
+        public var first: Double
+
+        public init(rows: Range<Int>, top: Double, height: Double, first: Double) {
+            (self.rows, self.top, self.height, self.first) = (rows, top, height, first)
+        }
+    }
+
+    public struct Line: Sendable, Equatable {
+        /// Its writing lines. There is always one.
+        public var rows: Range<Int>
+        /// Its words, by their position in the text.
+        public var words: Range<Int>
+        /// Where the pen starts on it.
+        public var left: Double
+    }
+
     public var duration: Double { highlights.last?.end ?? strokes.last?.end ?? 0 }
 }
 
@@ -52,6 +89,12 @@ public struct PageStyle: Sendable, Equatable {
     public var neatness: Double
     /// Letters of a word are tied together where the hand allows it.
     public var isJoined: Bool
+    /// How tall a sheet is. Without one, the page grows with its text.
+    public var sheetHeight: Double?
+    /// Room kept free below the last writing line of a sheet.
+    public var footroom = 0.0
+    /// Between two sheets.
+    public var sheetGap = 28.0
 
     public init(width: Double = 1000, margin: Double = 80, largestXHeight: Double = 34,
                 smallestXHeight: Double = 17, lineHeight: Double = 3.7,
@@ -87,6 +130,8 @@ public struct Composer: Sendable {
         var gapAfter: Double
         /// Seconds. One letter never takes longer than 1.2, however slowly it was written.
         var longestStroke = 1.2
+        /// Where each character ends.
+        var stops: [Double] = []
     }
 
     /// - Parameter attempts: how many times each word (by its position in the text) was rewritten.
@@ -94,8 +139,29 @@ public struct Composer: Sendable {
         compose([.text(text)], in: hand, marks: marks, seed: seed, attempts: attempts)
     }
 
+    /// A typed line before it is cut into rows.
+    private struct Line {
+        var words: [Word]
+        var style = LineStyle.plain
+        /// The letters of a title are larger.
+        var size = 1.0
+        /// The first word is the dot or number of a list, and the rows below it start after it.
+        var isItem = false
+        /// The size somebody chose, without that of a title.
+        var factor = 1.0
+    }
+
+    /// Words beside each other, and how far from the left edge they start.
+    private struct Row {
+        var words: [Word]
+        var x = 0.0
+        var size = 1.0
+        var isTitle = false
+        var factor = 1.0
+    }
+
     private enum Written {
-        case text([[Word]])
+        case text([Line])
         case formula(Formula)
         case table([[[Word]]], hasHeader: Bool)
     }
@@ -116,7 +182,13 @@ public struct Composer: Sendable {
         }
         let parts: [Written] = blocks.map { block in
             switch block {
-            case .text(let text): return .text(text.split(separator: "\n", omittingEmptySubsequences: false).map(words))
+            case .text(let text, let styles):
+                return .text(text.split(separator: "\n", omittingEmptySubsequences: false).enumerated().map { index, line in
+                    let style = styles.indices.contains(index) ? styles[index] : .plain
+                    // Printed lines leave less room for large letters.
+                    return Line(words: words(line), style: style, size: (style.isTitle ? (self.style.emptyLine == 1 ? 1.12 : 1.25) : 1) * style.size.factor,
+                                isItem: !style.isTitle && StyledText.prefix(of: String(line)) != nil, factor: style.size.factor)
+                })
             case .formula(let formula): return .formula(formula)
             case .table(let table):
                 let columns = table.rows.map(\.count).max() ?? 0
@@ -127,7 +199,7 @@ public struct Composer: Sendable {
         let room = style.width - style.left - style.margin
         let widest = parts.flatMap { part -> [Double] in
             guard case .text(let lines) = part else { return [] }
-            return lines.map(width)
+            return lines.map { width($0.words) * $0.size }
         }.max() ?? 0
         let fitted = widest > 0 ? 0.999 * room / widest : style.largestXHeight
         let scale = min(style.largestXHeight, max(style.smallestXHeight, fitted))
@@ -135,7 +207,12 @@ public struct Composer: Sendable {
         var sheet = Sheet(style: style, scale: scale, room: room, marks: marks, seed: seed)
         for (number, part) in parts.enumerated() {
             switch part {
-            case .text(let lines): sheet.add(rows: lines.flatMap { wrap($0, to: room / scale) })
+            case .text(let lines):
+                for (index, line) in lines.enumerated() {
+                    // An empty line that only begins a sheet gives its place to the table or formula after it.
+                    let isOnlyBreak = line.style.startsPage && line.words.isEmpty && index == lines.count - 1 && number < parts.count - 1
+                    sheet.add(line: rows(of: line, room: room / scale), startsPage: line.style.startsPage, takesRoom: !isOnlyBreak)
+                }
             case .formula(let formula):
                 sheet.add(formula, hand: hand, missing: &missing)
             case .table(let cells, let hasHeader):
@@ -143,10 +220,12 @@ public struct Composer: Sendable {
             }
         }
         sheet.highlight()
-        let height = max(style.minimumHeight, sheet.baseline + style.headroom - 1.5 * scale)
+        sheet.close()
+        let height = sheet.sheets.last.map { $0.top + $0.height } ?? max(style.minimumHeight, sheet.baseline + style.headroom - 1.5 * scale)
         return Page(size: CGSize(width: style.width, height: height), xHeight: scale,
                     strokes: sheet.strokes, words: names, baselines: sheet.baselines,
-                    lineSpacing: style.lineHeight * scale, missing: missing, highlights: sheet.highlights, blocks: sheet.blocks)
+                    lineSpacing: style.lineHeight * scale, missing: missing, highlights: sheet.highlights, blocks: sheet.blocks, lines: sheet.lines, stops: sheet.stops,
+                    sizes: sheet.sizes, sheets: sheet.sheets)
     }
 
     /// The page while it is being filled from the top.
@@ -163,16 +242,49 @@ public struct Composer: Sendable {
         var baselines: [Double] = []
         var blocks: [Range<Int>] = []
         var placed: [PlacedWord] = []
+        var lines: [Page.Line] = []
+        var stops: [Int: [Double]] = [:]
         var clock = 0.0
         /// Where the next line will be written.
         var baseline: Double
         private var cells = 0
+        private(set) var sizes: [Double] = []
+        private(set) var sheets: [Page.Sheet] = []
+        private var top = 0.0
+        /// The first writing line of this sheet.
+        private var firstRow = 0
+        /// Empty lines at the top of a sheet that began by itself would only look like a mistake.
+        private var skipsEmpty = false
 
         init(style: PageStyle, scale: Double, room: Double, marks: [Mark], seed: UInt64) {
             (self.style, self.scale, self.room, self.marks, self.seed) = (style, scale, room, marks, seed)
             looseness = 1.2 - style.neatness
             random = SeededRandom(seed: seed &+ 0x51ED)
             baseline = style.headroom + 2.4 * scale
+        }
+
+        /// Nothing is written on this sheet yet.
+        private var isFresh: Bool { abs(baseline - top - style.headroom - 2.4 * scale) < 0.001 }
+        /// The lowest place for a writing line on this sheet.
+        private var lowest: Double { style.sheetHeight.map { top + $0 - style.footroom } ?? .infinity }
+        /// How many lines fit on an empty sheet.
+        private var capacity: Int {
+            guard let height = style.sheetHeight else { return .max }
+            return max(1, Int((height - style.footroom - style.headroom - 2.4 * scale) / line) + 1)
+        }
+
+        mutating func close() {
+            guard let height = style.sheetHeight else { return }
+            sheets.append(Page.Sheet(rows: firstRow..<baselines.count, top: top, height: height,
+                                     first: baselines.count == firstRow ? style.headroom + 2.4 * scale : baselines[firstRow] - top))
+        }
+
+        private mutating func startSheet() {
+            guard let height = style.sheetHeight else { return }
+            close()
+            top += height + style.sheetGap
+            firstRow = baselines.count
+            baseline = top + style.headroom + 2.4 * scale
         }
 
         private var line: Double { style.lineHeight * scale }
@@ -184,16 +296,36 @@ public struct Composer: Sendable {
             FormulaPen(hand: Hand(), neatness: style.neatness, seed: seed &* 613 &+ UInt64(number) &* 7927 &+ 17)
         }
 
-        mutating func add(rows: [[Word]]) {
+        mutating func add(line rows: [Row], startsPage: Bool = false, takesRoom: Bool = true) {
+            if startsPage, !isFresh { startSheet(); skipsEmpty = false }
+            let first = baselines.count, word = rows.first?.words.first?.index ?? lines.last?.words.upperBound ?? 0
+            let place = baseline
+            add(rows: rows)
+            if !takesRoom { baseline = place }
+            lines.append(Page.Line(rows: first..<baselines.count, words: word..<word + rows.reduce(0) { $0 + $1.words.count }, left: style.left + (rows.first?.x ?? 0) * scale))
+        }
+
+        private mutating func add(rows: [Row]) {
             for row in rows {
+                /// Large letters need more room above them: a whole line on printed ones.
+                func above() -> Double {
+                    if row.factor > 1, isRuled, !isFresh { return line }
+                    return row.factor > 1 || !isRuled && !isFresh ? (row.factor - 1) * 2.3 * scale : 0
+                }
+                if !isFresh, baseline + above() > lowest + 0.01 { startSheet(); skipsEmpty = true }
+                if !row.words.isEmpty { skipsEmpty = false }
+                baseline += above()
                 let number = baselines.count
                 baselines.append(baseline)
+                sizes.append(row.size)
                 let x = style.left + random.next(in: -0.25...0.25) * scale * looseness
                 let slope = random.next(in: -0.008...0.008) * looseness
                 let first = placed.count
-                write(row, x: x, slope: slope, row: number, cell: 0)
-                underline(Array(placed[first...]))
-                baseline += (row.isEmpty ? style.emptyLine : 1) * line
+                write(row.words, x: x + row.x * scale, slope: slope, row: number, cell: 0, size: row.size)
+                if row.isTitle { drawTitleLine(under: Array(placed[first...]), size: row.size) }
+                drawLines(on: Array(placed[first...]))
+                if skipsEmpty { continue }
+                baseline += (row.words.isEmpty ? style.emptyLine : 1) * line + (isRuled ? 0 : (row.factor - 1) * 1.05 * scale)
             }
         }
 
@@ -201,6 +333,7 @@ public struct Composer: Sendable {
             var x = x
             let scale = scale * size
             for word in words {
+                let ink = marks.lazy.compactMap { mark in if case .ink(let name) = mark.kind, mark.words.contains(word.index) { name } else { nil } }.first
                 let isBold = isHeavy || marks.contains { $0.kind == .bold && $0.words.contains(word.index) }
                 for stroke in word.strokes {
                     let first = stroke[0].t
@@ -210,11 +343,12 @@ public struct Composer: Sendable {
                                         t: point.t - first)
                     }
                     let length = min(word.longestStroke, max(0.05, placed.last!.t))
-                    strokes.append(PlacedStroke(points: placed, word: word.index, row: row, start: clock, end: clock + length, weight: (isBold ? 1.75 : 1) * size.squareRoot()))
+                    strokes.append(PlacedStroke(points: placed, word: word.index, row: row, start: clock, end: clock + length, weight: (isBold ? 1.75 : 1) * size.squareRoot(), ink: ink))
                     clock += length + 0.09
                 }
                 clock += 0.12
                 let left = word.strokes.joined().map(\.x).min() ?? 0
+                stops[word.index] = ([left] + word.stops).map { x + $0 * scale }
                 placed.append(PlacedWord(index: word.index, row: row, cell: cell, left: x + left * scale, right: x + word.width * scale,
                                          baseline: baseline + (x - style.left) * slope))
                 x += (word.width + word.gapAfter) * scale
@@ -228,13 +362,23 @@ public struct Composer: Sendable {
             clock += length + 0.09
         }
 
-        /// Underlines what was just written, as soon as the line is finished.
-        private mutating func underline(_ words: [PlacedWord]) {
-            for mark in marks where mark.kind == .underline {
+        private mutating func drawTitleLine(under words: [PlacedWord], size: Double) {
+            guard let first = words.first, let last = words.last else { return }
+            var pen = drawing(first.index &* 41 &+ first.row &+ 12_000)
+            let y = 0.55 * size + pen.random.next(in: 0...0.1)
+            draw(pen.line(from: (first.left / scale - 0.1, first.baseline / scale + y), to: (last.right / scale + 0.3, last.baseline / scale + y - 0.05)).map(sized), row: first.row)
+        }
+
+        /// Underlines and crosses out what was just written, as soon as the line is finished.
+        private mutating func drawLines(on words: [PlacedWord]) {
+            for mark in marks where mark.kind == .underline || mark.kind == .crossOut {
+                let isUnder = mark.kind == .underline
                 for run in MarkedRun.runs(of: mark.words, in: words) {
-                    var pen = drawing(mark.words.lowerBound &* 31 &+ run.row)
-                    let drop = 0.5 + pen.random.next(in: 0...0.12)
-                    draw(pen.line(from: ((run.left / scale) - 0.15, run.from / scale + drop), to: (run.right / scale + 0.25, run.to / scale + drop - 0.04)).map(sized), row: run.row)
+                    var pen = drawing(mark.words.lowerBound &* 31 &+ run.row &+ (isUnder ? 0 : 9000))
+                    let y = (isUnder ? 0.5 + pen.random.next(in: 0...0.12) : pen.random.next(in: -0.52 ... -0.4)) * sizes[run.row]
+                    // A line through words goes up a little, the way a hand pulls it.
+                    let rise = isUnder ? 0.04 : 0.1
+                    draw(pen.line(from: (run.left / scale - 0.15, run.from / scale + y), to: (run.right / scale + 0.25, run.to / scale + y - rise)).map(sized), row: run.row)
                 }
             }
         }
@@ -248,9 +392,9 @@ public struct Composer: Sendable {
                 guard case .highlight(let color) = mark.kind else { continue }
                 for run in MarkedRun.runs(of: mark.words, in: placed) {
                     var pen = drawing(mark.words.lowerBound &* 37 &+ run.row &+ 5000)
-                    let points = pen.line(from: (run.left / scale - 0.12, run.from / scale - 0.6), to: (run.right / scale + 0.15, run.to / scale - 0.6)).map(sized)
+                    let points = pen.line(from: (run.left / scale - 0.12, run.from / scale - 0.6 * sizes[run.row]), to: (run.right / scale + 0.15, run.to / scale - 0.6 * sizes[run.row])).map(sized)
                     let length = points[points.count - 1].t
-                    highlights.append(Highlight(points: points, width: 1.95 * scale, color: color, row: run.row, start: clock, end: clock + length))
+                    highlights.append(Highlight(points: points, width: 1.95 * scale * sizes[run.row], color: color, row: run.row, start: clock, end: clock + length))
                     clock += length + 0.25
                 }
             }
@@ -260,18 +404,26 @@ public struct Composer: Sendable {
             let size = 1.12 * scale
             var pen = FormulaPen(hand: hand, neatness: style.neatness, seed: seed &* 613 &+ UInt64(baselines.count) &* 7919 &+ 3)
             let start = baselines.count
-            for piece in pen.lines(of: formula, room: room / size - 1) {
+            let pieces = pen.lines(of: formula, room: room / size - 1)
+            // A formula is not cut, unless it is taller than a sheet.
+            let needed = pieces.reduce(0) { $0 + max(0, -$1.top * size - 1.8 * scale) + max(0, $1.bottom * size - scale) + (isRuled ? 1.7 : 1) * line } - line
+            if !isFresh, baseline + needed > lowest, needed < Double(capacity) * line { startSheet() }
+            skipsEmpty = false
+            for piece in pieces {
+                let room = max(0, -piece.top * size - 2.3 * scale) + max(0, piece.bottom * size - scale)
+                if !isFresh, baseline + room > lowest + 0.01 { startSheet() }
                 // A normal line has 2.3 above it and 1 below. A tall formula takes more, in whole lines on ruled paper.
                 var above = max(0, -piece.top * size - 2.3 * scale)
                 let below = max(0, piece.bottom * size - scale)
                 // Nothing touches the line above it.
-                if !isRuled, above > 0, !baselines.isEmpty { above += 0.5 * scale }
+                if !isRuled, above > 0, !isFresh { above += 0.5 * scale }
                 // Letters may reach a little over a printed line, as they do in any notebook.
                 let whole = max(0, ((above + below) / line - 0.3).rounded(.up)) * line
                 // Printed lines are counted from the first line of writing.
-                let before = !isRuled ? above : whole == 0 ? 0 : baselines.isEmpty ? (above / line - 0.02).rounded(.up) * line : above + max(0, whole - above - below) / 2
+                let before = !isRuled ? above : whole == 0 ? 0 : isFresh ? (above / line - 0.02).rounded(.up) * line : above + max(0, whole - above - below) / 2
                 let row = baselines.count, y = baseline + before
                 baselines.append(y)
+                sizes.append(1)
                 for stroke in piece.strokes {
                     let first = stroke[0].t
                     draw(stroke.map { InkPoint(x: style.left + (0.6 + $0.x) * size, y: y + $0.y * size, t: $0.t - first) }, row: row)
@@ -309,20 +461,24 @@ public struct Composer: Sendable {
             var edges = [style.left / scale]
             for width in columnWidths { edges.append(edges[edges.count - 1] + width) }
 
-            if !isRuled && !baselines.isEmpty { baseline += 0.35 * line }
+            if !isRuled && !isFresh { baseline += 0.35 * line }
+            skipsEmpty = false
             let cellRows = cellRows(size)
             let heights = cellRows.map { row in max(1, row.map(\.count).max() ?? 1) }
             // Very long tables are cut into parts that fit on a sheet.
+            let most = min(14, capacity)
             var from = 0
             while from < table.count {
                 var to = from, lines = 0
-                while to < table.count, to == from || lines + heights[to] <= 14 { lines += heights[to]; to += 1 }
+                while to < table.count, to == from || lines + heights[to] <= most { lines += heights[to]; to += 1 }
+                let isCut = !isFresh && baseline + Double(lines - 1) * line > lowest + 0.01
+                if isCut { startSheet() }
                 let start = baselines.count, top = baseline / scale - 2.3, step = style.lineHeight
                 var pen = drawing(start &+ 9000)
                 var y = top, row = start
                 for number in from...to {
                     let out = pen.random.next(in: 0.05...0.3), over = pen.random.next(in: 0.05...0.35)
-                    if number > from || from == 0 {
+                    if number > from || from == 0 || isCut {
                         draw(pen.line(from: (edges[0] - out, y), to: (edges[columns] + over, y + pen.random.next(in: -0.08...0.08))).map(sized), row: min(row, start + lines - 1))
                     }
                     if number < to { y += Double(heights[number]) * step; row += heights[number] }
@@ -333,7 +489,7 @@ public struct Composer: Sendable {
                 }
                 for number in from..<to {
                     let first = placed.count, firstLine = baseline, firstRow = baselines.count
-                    for line in 0..<heights[number] { baselines.append(firstLine + Double(line) * self.line) }
+                    for line in 0..<heights[number] { baselines.append(firstLine + Double(line) * self.line); sizes.append(1) }
                     for (column, lines) in cellRows[number].enumerated() {
                         cells += 1
                         for (line, words) in lines.enumerated() {
@@ -343,7 +499,7 @@ public struct Composer: Sendable {
                         }
                     }
                     baseline = firstLine + Double(heights[number]) * self.line
-                    underline(Array(placed[first...]))
+                    drawLines(on: Array(placed[first...]))
                 }
                 blocks.append(start..<baselines.count)
                 from = to
@@ -356,10 +512,26 @@ public struct Composer: Sendable {
         line.reduce(0) { $0 + $1.width } + line.dropLast().reduce(0) { $0 + $1.gapAfter }
     }
 
-    private func wrap(_ line: [Word], to room: Double) -> [[Word]] {
+    private func rows(of line: Line, room: Double) -> [Row] {
+        let room = room / line.size
+        let hang = line.isItem && line.style.alignment == .left && line.words.count > 1 ? line.words[0].width + line.words[0].gapAfter : 0
+        return wrap(line.words, to: room, hang: hang).enumerated().map { number, words in
+            let left = switch line.style.alignment {
+            case .left: number == 0 ? 0 : hang
+            case .middle: max(0, room - width(words)) / 2
+            case .right: max(0, room - width(words))
+            }
+            return Row(words: words, x: left * line.size, size: line.size, isTitle: line.style.isTitle, factor: line.factor)
+        }
+    }
+
+    private func wrap(_ line: [Word], to room: Double) -> [[Word]] { wrap(line, to: room, hang: 0) }
+
+    /// - Parameter hang: how much shorter every row after the first one is.
+    private func wrap(_ line: [Word], to room: Double, hang: Double) -> [[Word]] {
         var rows: [[Word]] = [[]]
         for word in line {
-            if let last = rows.last, !last.isEmpty, width(last + [word]) > room { rows.append([]) }
+            if let last = rows.last, !last.isEmpty, width(last + [word]) > room - (rows.count > 1 ? hang : 0) { rows.append([]) }
             rows[rows.count - 1].append(word)
         }
         return rows
@@ -369,6 +541,12 @@ public struct Composer: Sendable {
                        uses: inout [Character: Int], missing: inout [Character]) -> Word {
         var random = SeededRandom(seed: seed &* 1_000_003 &+ UInt64(index) &* 7919 &+ UInt64(attempt) &* 104_729)
         let looseness = 1.2 - style.neatness
+        // The dot of a list is pressed down by the pen, whatever the hand.
+        if text == "•" {
+            let x = 0.16 + random.next(in: -0.04...0.04) * looseness, y = -0.45 + random.next(in: -0.08...0.08) * looseness
+            let dot = (0...8).map { InkPoint(x: x + 0.1 * cos(Double($0) * 0.9), y: y + 0.1 * sin(Double($0) * 0.9), t: Double($0) * 0.015) }
+            return Word(index: index, strokes: [dot], width: 0.36, gapAfter: 0.6, stops: [0.36])
+        }
         // A rewritten word gets a little more air between letters, which helps most misreadings.
         let gap = 0.3 + 0.05 * Double(min(attempt, 3))
         // A word that stays hard to read after three joined tries is written with separate letters.
@@ -380,11 +558,13 @@ public struct Composer: Sendable {
         var canContinue = false
         var joins = 0
         var pen = 0.0, lastPen = 0.0, origin = 0.0
+        var stops: [Double] = []
 
         for character in text {
             let versions = hand.versions(of: character)
             guard !versions.isEmpty else {
                 if !missing.contains(character) { missing.append(character) }
+                stops.append(stops.last ?? 0)
                 continue
             }
             let turn = uses[character, default: Int(seed % 97)]
@@ -422,6 +602,7 @@ public struct Composer: Sendable {
                 origin += spacing.advance(of: character, glyph: version) * size + 0.02 * Double(min(attempt, 3))
                 strokes += glyph.strokes.map { $0.map { InkPoint(x: $0.x + pen, y: $0.y, t: $0.t) } }
                 (before, last, lastPen) = (edges, character, pen)
+                stops.append(pen + edges.maxX)
                 continue
             }
             if let before, "'\"".contains(character) || "'\"".contains(last) {
@@ -433,6 +614,7 @@ public struct Composer: Sendable {
                 strokes += glyph.strokes.map { $0.map { InkPoint(x: $0.x + pen, y: $0.y, t: $0.t) } }
                 before = edges
                 last = character
+                stops.append(pen + edges.maxX)
                 continue
             }
 
@@ -460,11 +642,12 @@ public struct Composer: Sendable {
             lastPen = pen
             last = character
             before = edges
+            stops.append(pen + edges.maxX)
         }
         strokes += marks
         let width = strokes.joined().map(\.x).max() ?? 0
         return Word(index: index, strokes: strokes, width: width, gapAfter: 0.95 + random.next(in: -0.12...0.12) * looseness,
-                    longestStroke: 1.2 * Double(joins + 1) + 0.3 * Double(joins))
+                    longestStroke: 1.2 * Double(joins + 1) + 0.3 * Double(joins), stops: stops)
     }
 }
 
