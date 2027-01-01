@@ -39,7 +39,7 @@ nonisolated enum ItemSign: Equatable {
         switch self {
         case .dot: "• "
         // "2 eggs" would be a different thing from "2. eggs".
-        case .number(let number): number + (number.allSatisfy { $0.isLetter || $0.isNumber } ? ". " : " ")
+        case .number(let number): number + (number.allSatisfy(\.isNumber) || number.allSatisfy(\.isLetter) ? ". " : " ")
         }
     }
     var number: String? { if case .number = self { text } else { nil } }
@@ -49,7 +49,12 @@ nonisolated enum ItemSign: Equatable {
 
 /// The lists of a Word file, from "numbering.xml" and the styles that belong to a list.
 nonisolated final class WordLists {
-    private struct Level { var start = 1, format = "decimal", text = "" }
+    private struct Level {
+        // Without a start, a list begins at 0.
+        var start = 0, format = "decimal", text = "", usesDigits = false
+        /// Counts from the start again after an item on this level (the first is 1) or above it. 0 is never.
+        var restart: Int?
+    }
     private struct Kind { var levels: [Int: Level] = [:], link: String?, name: String? }
     private struct List { var kind = "", starts: [Int: Int] = [:], levels: [Int: Level] = [:] }
     private struct Style { var list: String?, level: Int?, parent: String? }
@@ -84,17 +89,21 @@ nonisolated final class WordLists {
         guard let here = look(at) else { return .dot }
         var count = counts[kind] ?? [:]
         if begun.insert("\(list) \(at)").inserted, let start = found.starts[at] { count[at] = start } else { count[at] = count[at].map { $0 + 1 } ?? here.start }
-        count = count.filter { $0.key <= at }
+        count = count.filter { index, _ in index <= at || look(index)?.restart.map { at >= $0 } == true }
         for index in 0..<at where count[index] == nil { count[index] = look(index)?.start ?? 1 }
         counts[kind] = count
         guard here.format != "bullet" else { return .dot }
         var text = here.text
-        for index in 0...at { text = text.replacingOccurrences(of: "%\(index + 1)", with: Self.words(count[index] ?? 1, look(index)?.format ?? "decimal")) }
+        for index in 0...at { text = text.replacingOccurrences(of: "%\(index + 1)", with: Self.words(count[index] ?? 1, here.usesDigits ? "decimal" : look(index)?.format ?? "decimal")) }
         return text.allSatisfy(\.isWhitespace) ? nil : .number(text.oneLine)
     }
 
     private static func words(_ number: Int, _ format: String) -> String {
         if format == "none" { return "" }
+        if format == "ordinal" {
+            let last = number % 100 / 10 == 1 ? 0 : number % 10
+            return String(number) + (last == 1 ? "st" : last == 2 ? "nd" : last == 3 ? "rd" : "th")
+        }
         let style: NumberStyle = switch format {
         case "decimalZero": .twoDigits
         case "lowerLetter": .small
@@ -133,6 +142,8 @@ nonisolated final class WordLists {
             case "w:lvl": level = attributes["w:ilvl"].flatMap(\.listNumber); change { $0 = Level() }
             case "w:start": if let number { change { $0.start = number } }
             case "w:numFmt": if let value { change { $0.format = value } }
+            case "w:lvlRestart": if let number { change { $0.restart = number } }
+            case "w:isLgl": change { $0.usesDigits = !["0", "false"].contains(value) }
             case "w:lvlText": if let value { change { $0.text = value } }
             case "w:style": style = attributes["w:type"] == "paragraph" ? attributes["w:styleId"] : nil; if let style { lists.styles[style] = Style() }
             case "w:basedOn": if let style { lists.styles[style]?.parent = value }

@@ -275,6 +275,8 @@ nonisolated enum WordFile {
         private var lastParagraph = ""
         private let lists: WordLists
         private var list: String?, level: Int?, style: String?, sign: ItemSign?
+        /// Paragraphs that are not finished, because a text box with its own paragraphs stands in them.
+        private var outer: [(paragraph: String, sign: ItemSign?)] = []
 
         init(lists: WordLists) { self.lists = lists }
 
@@ -283,7 +285,7 @@ nonisolated enum WordFile {
             if name == "mc:Fallback" || name == "w:pPrChange" { skipped += 1 }
             guard skipped == 0 else { return }
             switch name {
-            case "w:p": if tables == 0 { paragraph = "" }; (list, level, style, sign) = (nil, nil, nil, nil)
+            case "w:p": outer.append((paragraph, sign)); if tables == 0 { paragraph = "" }; (list, level, style, sign) = (nil, nil, nil, nil)
             case "w:pStyle": style = attributes["w:val"]
             case "w:numId": list = attributes["w:val"]
             case "w:ilvl": level = attributes["w:val"].flatMap(\.listNumber)
@@ -310,7 +312,9 @@ nonisolated enum WordFile {
             case "w:pPr":
                 sign = lists.next(list: list, level: level, style: style)
                 if tables > 0, let number = sign?.number { cell += number }
-            case "w:p": if tables == 0 { addParagraph() } else { cell += " " }
+            case "w:p":
+                if tables == 0 { addParagraph() } else { cell += " " }
+                if let last = outer.popLast() { (paragraph, sign) = last }
             case "w:tc": if tables == 1 { row.append(cell.split(whereSeparator: \.isWhitespace).joined(separator: " ")) }
             case "w:tr": if tables == 1 { rows.append(row) }
             case "w:tbl": tables -= 1; if tables == 0 { addTable() }
