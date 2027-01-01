@@ -85,11 +85,7 @@ App name, icon, and the App Store and trademark check of the name.
 **Tight pairs fixed (31 Dec 2026):** the pen lifts before tall stems ("k", "h"), a tail and the next upstroke are one stroke, and a word still misread after three joined tries is written with separate letters. Same check: 12 misread of 1,944. The eight launch candidates (flowing, easy, tidy, upright, quick, slender, narrow, small): 3 of 1,296, against 5 with separate letters. Lively, round, wide and bookish are left out for now. Still open: flowing's open "b" looks like "f" in "been"; upright's "birthday!" is misread by the checker.
 Off by default in the engine (`PageStyle.isJoined`). Not yet tried on the iPhone, with accents, or with the user's own hand.
 
-## Goal (user, 31 Dec 2026): earn more than $12k in the first 3 months
-Known: $12k, zero ads, 15% Apple fee. Unclear: before or after the fee, and which app and dates (App Store lists Penhand iOS as released 10 Dec 2026).
-
-**Proposed, not agreed yet**
-- Aim for $15k before Apple's fee: above $12k even if that figure is after the fee ($14.1k before).
+## Finding customers (proposed, not agreed yet)
 - Rough need, from RevenueCat 2026 medians per download after 60 days: about 39,000 downloads at $0.38 (free app with upgrades), about 4,900 at $3.09 (pay first).
 - Germany first beside English: Conwrite has 1,729 ratings in Germany against 24 in the US; Writely 57 against 1. Ratings show use, not revenue.
 - Homework and notes as a use beside letters. Launch so that the 3 months include Mother's Day (9 May 2027).
@@ -100,7 +96,7 @@ Known: $12k, zero ads, 15% Apple fee. Unclear: before or after the fee, and whic
 - Hilokal: code MIT, data and weights CC BY-SA 4.0 (do not ship).
 - cyrillic-stroke-font-for-inkscape: no licence, derived from the MADE Likes Script font: do not use.
 
-**Pricing (LOCKED by the user, 31 Dec 2026): match Penhand.** All writing is free with a watermark; Pro removes it. One agreed difference: free users can also share a picture with the watermark, so sent letters advertise the app. Prices as above. So plan for the free-app figure: about 39,000 downloads for $15k, or about 440 a day over 90 days.
+**Pricing (LOCKED by the user, 31 Dec 2026): match Penhand.** All writing is free with a watermark; Pro removes it. One agreed difference: free users can also share a picture with the watermark, so sent letters advertise the app. Prices as above. So plan for the free-app figure: about 39,000 downloads, or about 440 a day over 90 days.
 
 **Languages tested (31 Dec 2026): English, German, French, Spanish, Italian, Portuguese.** One letter each in the eight launch hands (saved in HandTest/Hands): 6 words misread of 1,816. Accented letters are built from the hand's own letter and mark, so È, À, Ô, œ, ç and « » now exist in every hand. The checker reads the accent itself in 517 of 568 accented words; 28 of the 51 it missed are capitals (Ä, Ö, Á, Ê) and œ, which look right by eye. The spelling check now knows the six languages. Still open: a native reader for each language (above all the German ß), iPhone test, speed with the longer check. Russian, Korean and Japanese wait.
 

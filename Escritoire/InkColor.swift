@@ -123,7 +123,15 @@ struct AnyInkDot: View {
     var body: some View {
         ColorPicker("Any color", selection: Binding { ink.color } set: { choose(InkColor($0)) }, supportsOpacity: false)
             .labelsHidden()
+            // Apple's button is smaller than a finger. A large one that can't be seen takes the taps, and a small ring is seen.
+            .scaleEffect(Brand.Size.touch / 28)
+            .opacity(0.02)
             .frame(width: Brand.Size.touch, height: Brand.Size.touch)
+            .background {
+                Circle().strokeBorder(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center), lineWidth: 3)
+                    .overlay { Circle().fill(ink.color).padding(5) }
+                    .frame(width: 28, height: 28)
+            }
             .overlay { if ink.isOwn { Circle().strokeBorder(Brand.Colors.action, lineWidth: Brand.Size.ring).allowsHitTesting(false) } }
             .accessibilityAddTraits(ink.isOwn ? .isSelected : [])
     }

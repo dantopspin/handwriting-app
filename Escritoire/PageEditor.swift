@@ -548,7 +548,7 @@ struct AddSheet: View {
                     line
                     row("Photo of a page", "camera") { add(.photo) }
                     line
-                    row("PDF, Word, Excel and more", "doc.text") { add(.file) }
+                    row("PDF, Word, Pages and more", "doc.text") { add(.file) }
                     line
                     row("Formula", "x.squareroot") { add(.content(.formula(MathLine()))) }
                     line
