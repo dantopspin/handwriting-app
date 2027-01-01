@@ -86,7 +86,7 @@ Penhand comes from its App Store text of 2.6.1 (a), website (w), Google Play tex
 
 | | Penhand | Ours now | Launch |
 |---|---|---|---|
-| Devices | iPhone, iPad, Android; iOS 16.4 | iPhone, iOS 18; iPad started | iPhone and iPad (LOCKED) |
+| Devices | iPhone, iPad, Android; iOS 16.4 | iPhone, iOS 18; iPad home and writing screen built, not yet tried on an iPad | iPhone and iPad (LOCKED) |
 | Download size | 137 MB | about 14 MB, last measured before the new look | under 25 MB |
 | App's own language | 76 (a), 78 (w) | English | not decided |
 | Works offline, no account, no ads | Yes | Yes; only some dictation needs Apple's servers | Yes |

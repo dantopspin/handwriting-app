@@ -31,6 +31,13 @@ struct LetterView: View {
     @AppStorage("hasMarked") private var hasMarked = false
     @State private var isChoosing = false
     @State private var look = Look.hand
+    /// The whole window, also where the keyboard lies.
+    @State private var area = CGSize.zero
+    @State private var isKeyboardUp = false
+    /// The keyboard is for the page, and not for a name that is asked for.
+    @State private var isTyping = false
+    @State private var isStyling = false
+    @State private var sight = PageSight()
     @State private var isSharing = false
     /// The names are asked for once the share sheet has gone.
     @State private var wantsCards = false
@@ -58,27 +65,53 @@ struct LetterView: View {
         case leftOut([Character])
     }
 
+    private var room: Room { Room(area) }
+    /// On an iPad the panel is there unless the keys need its place.
+    private var hasPanel: Bool { room != .narrow && !(isEditing && (isKeyboardUp && isTyping || isStyling)) }
+
     var body: some View {
         Group {
             if isEditing {
-                PageEditor(letter: letter, drawing: drawing, start: start, isChoosing: isChoosing, marks: { letter.marks.moved(from: wordsBefore, to: words) },
+                PageEditor(letter: letter, drawing: drawing, start: start, isChoosing: isChoosing, room: room, hasPanel: hasPanel, changed: { typing, styling in
+                               guard Room.isPossible else { return }
+                               withAnimation(Brand.Motion.change) { (isTyping, isStyling) = (typing, styling) }
+                           },
+                           marks: { letter.marks.moved(from: wordsBefore, to: words) },
                            prepare: { prepare() }, name: { typedTitle = $0 }, openLook: open, madeSmaller: { wasMadeSmaller = true },
                            finish: finishTyping)
             } else { page }
         }
+        .safeAreaInset(edge: .trailing, spacing: 0) { if hasPanel, room == .side { panel.transition(.move(edge: .trailing)) } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if hasPanel, room == .below { panel.transition(.move(edge: .bottom)) } }
         .deskBackground()
+        .background { Color.clear.ignoresSafeArea().onGeometryChange(for: CGSize.self) { $0.size } action: { area = $0 } }
+        .modifier(KeyboardWatch(isUp: $isKeyboardUp))
+        .onChange(of: room) { if room != .narrow { closePanels() } }
         .navigationTitle(!letter.hasText ? "New letter" : isEditing ? typedTitle ?? letter.title : letter.title)
         // The page begins with the name already.
-        .toolbar { ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) } }
+        .toolbar { if !isEditing || room != .side { ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) } } }
         .toolbarBackground(.hidden, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom) { if !isEditing && !isChoosing { bar } }
+        .safeAreaInset(edge: .bottom) { if !isEditing && !isChoosing && room == .narrow { bar } }
         .sensoryFeedback(.selection, trigger: selection) { _, new in new != nil }
         .toolbar {
             if !isEditing {
                 if !history.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Undo", systemImage: "arrow.uturn.backward", action: undo)
+                    }
+                    if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
+                }
+                if room != .narrow {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        // A bar shows a label as its picture alone.
+                        HStack(spacing: Brand.Space.inset) {
+                            Button(action: editText) { HStack(spacing: Brand.Space.bind) { Image(systemName: "character.cursor.ibeam").accessibilityHidden(true); Text("Text") } }
+                                .accessibilityHint("Changes the text")
+                            Button(action: writeAgain) { HStack(spacing: Brand.Space.bind) { Image(systemName: "arrow.clockwise").accessibilityHidden(true); Text("Rewrite") } }
+                                .accessibilityHint("Writes the page again")
+                        }
+                        .padding(.horizontal, Brand.Space.pair)
                     }
                     if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
                 }
@@ -155,7 +188,7 @@ struct LetterView: View {
     // MARK: The written page
 
     private var page: some View {
-        PageScroll(paper: letter.paper, size: letter.size, page: drawing?.page, below: isChoosing ? Panel.height - 30 : 0) { scale in
+        PageScroll(paper: letter.paper, size: letter.size, page: drawing?.page, below: isChoosing ? Panel.height - 30 : 0, showsWhole: room != .narrow, sight: sight) { scale in
             TimelineView(.animation(paused: started == nil && markingSince == nil)) { timeline in
                 ZStack {
                     if let drawing {
@@ -182,6 +215,7 @@ struct LetterView: View {
             .accessibilityHint("Swipe up or down to choose a word")
             .accessibilityAdjustableAction { chooseNext($0 == .increment ? 1 : -1) }
             .accessibilityAction(.escape) { selection = nil }
+            if room != .narrow, started == nil, !isChecking, let selection, let drawing { marksAtWord(selection, in: drawing, scale: scale) }
         }
     }
 
@@ -214,21 +248,52 @@ struct LetterView: View {
         .floating(in: .rect(cornerRadius: Brand.Radius.tile))
     }
 
-    @ViewBuilder private var bar: some View {
+    /// On an iPad the tools for words open right under them, or above where there is no room below.
+    private func marksAtWord(_ words: ClosedRange<Int>, in drawing: PageDrawing, scale: Double) -> some View {
+        let frames = drawing.boxes.filter { words.contains($0.word) }.map(\.frame)
+        let chosen = frames.dropFirst().reduce(frames.first ?? .zero) { $0.union($1) }
+        // Clear of the handles, and with a row of colors open.
+        let gap = Double(Brand.Space.group), height = 152.0, width = min(396, 1000 * scale)
+        let top = chosen.minY * scale - gap, bottom = chosen.maxY * scale + gap
+        let end = min((drawing.page.papers.last.map { $0.top + $0.height } ?? 0) * scale, sight.seen.upperBound)
+        let isAbove = bottom + height > end && top - height > sight.seen.lowerBound
+        let left = min(max(0, chosen.midX * scale - width / 2), 1000 * scale - width)
+        return MarksBar(marks: letter.marks, words: words, pageInk: letter.ink, toggle: toggle, rewrite: rewriteSelection)
+            .padding(Brand.Space.pair)
+            .background { RoundedRectangle(cornerRadius: Brand.Radius.sheet + Brand.Space.pair).fill(Brand.Colors.surface).brandDepth(.control) }
+            .frame(width: width)
+            .frame(height: height, alignment: isAbove ? .bottom : .top)
+            .offset(x: left, y: isAbove ? top - height : bottom)
+            .transition(.opacity)
+            .animation(reduceMotion ? Brand.Motion.reduced : Brand.Motion.change, value: letter.markData)
+    }
+
+    private var panel: some View {
+        LookPanel(room: room, letter: letter, look: $look, sheets: isEditing ? nil : drawing?.page.written.count, chooseHand: choose, choosePaper: choose) {
+            if !isEditing { message }
+        }
+    }
+
+    /// What there is to say about the page.
+    @ViewBuilder private var message: some View {
+        // Words that are all fine need no message.
+        if isChecking && !isCheckingBehind || (note != nil && note != .correct) {
+            status
+        } else if let sheetsBefore, let now = drawing?.page.written.count, now < sheetsBefore, selection == nil {
+            smaller(now, instead: sheetsBefore)
+        } else if !hasMarked, selection == nil, drawing != nil, started == nil, !isChecking {
+            Text("Tap a word to highlight it, color it or underline it.")
+                .font(.footnote)
+                .foregroundStyle(Brand.Colors.text)
+                .padding(.horizontal, Brand.Space.inset)
+                .padding(.vertical, Brand.Space.pair)
+                .floating(in: .rect(cornerRadius: Brand.Radius.tile))
+        }
+    }
+
+    private var bar: some View {
         VStack(spacing: Brand.Space.pair) {
-            // Words that are all fine need no message.
-            if isChecking && !isCheckingBehind || (note != nil && note != .correct) {
-                status
-            } else if let sheetsBefore, let now = drawing?.page.written.count, now < sheetsBefore, selection == nil {
-                smaller(now, instead: sheetsBefore)
-            } else if !hasMarked, selection == nil, drawing != nil, started == nil, !isChecking {
-                Text("Tap a word to highlight it, color it or underline it.")
-                    .font(.footnote)
-                    .foregroundStyle(Brand.Colors.text)
-                    .padding(.horizontal, Brand.Space.inset)
-                    .padding(.vertical, Brand.Space.pair)
-                    .floating(in: .rect(cornerRadius: Brand.Radius.tile))
-            }
+            message
             if let selection {
                 MarksBar(marks: letter.marks, words: selection, pageInk: letter.ink, toggle: toggle, rewrite: rewriteSelection)
             } else {
@@ -262,25 +327,29 @@ struct LetterView: View {
 
     private func open(_ look: Look) {
         self.look = look
-        isChoosing = true
+        if room == .narrow { isChoosing = true }
+    }
+
+    private func editText() {
+        job?.cancel()
+        started = nil
+        wordsBefore = words
+        sheetsBefore = nil
+        isEditing = true
+    }
+
+    private func writeAgain() {
+        letter.seed += 1
+        remember()
+        write()
     }
 
     private var tools: some View {
         ToolBar {
-            Button {
-                job?.cancel()
-                started = nil
-                wordsBefore = words
-                sheetsBefore = nil
-                isEditing = true
-            } label: { ToolLabel(name: "Text", symbol: "character.cursor.ibeam") }
+            Button(action: editText) { ToolLabel(name: "Text", symbol: "character.cursor.ibeam") }
                 .accessibilityHint("Changes the text")
             LookTools(letter: letter, open: open)
-            Button {
-                letter.seed += 1
-                remember()
-                write()
-            } label: { ToolLabel(name: "Rewrite", symbol: "arrow.clockwise") }
+            Button(action: writeAgain) { ToolLabel(name: "Rewrite", symbol: "arrow.clockwise") }
                 .accessibilityHint("Writes the page again")
         }
         .buttonStyle(ToolStyle())

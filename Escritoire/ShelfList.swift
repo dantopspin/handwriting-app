@@ -18,6 +18,7 @@ struct ShelfList<Shelf: Hashable, Item: Identifiable & Hashable, Lead: View, Til
     @State private var target: Shelf?
     @State private var movement = Movement()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isWidePanel) private var isWide
 
     /// A heading, what comes first in a group, or things beside each other.
     private struct Row: Identifiable {
@@ -83,7 +84,8 @@ struct ShelfList<Shelf: Hashable, Item: Identifiable & Hashable, Lead: View, Til
     private var place: Row.ID? {
         let first = start.item.flatMap { items(start.shelf).firstIndex(of: $0) } ?? 0
         let before = shelves.prefix { $0 != start.shelf }.reduce(0) { $0 + (items($1).count + columns - 1) / columns }
-        if before + first / columns < 2 { return nil }
+        // A low panel has no room for what comes before.
+        if isWide ? start.shelf == shelves.first : before + first / columns < 2 { return nil }
         return Row.ID(shelf: start.shelf, number: first < columns ? 1 : first / columns + 2)
     }
 

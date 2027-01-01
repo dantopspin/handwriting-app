@@ -24,23 +24,12 @@ struct LookSheet: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                switch look {
-                case .hand: HandSheet(letter: letter, choose: chooseHand)
-                case .ink: PenSheet(letter: letter, sheets: sheets)
-                case .paper: PapersSheet(letter: letter, choose: choosePaper)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            LookChoices(letter: letter, look: look, sheets: sheets, chooseHand: chooseHand, choosePaper: choosePaper)
             .background(Brand.Colors.ground)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Picker("Look of the page", selection: $look) {
-                        ForEach(Look.allCases) { Text($0.name).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 228)
+                    LookPicker(look: $look).frame(width: 228)
                 }
                 DoneItem { dismiss() }
             }
@@ -51,6 +40,37 @@ struct LookSheet: View {
         .presentationContentInteraction(.scrolls)
         .presentationDragIndicator(.visible)
         .presentationBackground(Brand.Colors.ground)
+    }
+}
+
+struct LookPicker: View {
+    @Binding var look: Look
+
+    var body: some View {
+        Picker("Look of the page", selection: $look) {
+            ForEach(Look.allCases) { Text($0.name).tag($0) }
+        }
+        .pickerStyle(.segmented)
+    }
+}
+
+/// Everything to choose from for one of the three.
+struct LookChoices: View {
+    let letter: Letter
+    let look: Look
+    let sheets: Int?
+    let chooseHand: (HandChoice) -> Void
+    let choosePaper: (Paper) -> Void
+
+    var body: some View {
+        Group {
+            switch look {
+            case .hand: HandSheet(letter: letter, choose: chooseHand)
+            case .ink: PenSheet(letter: letter, sheets: sheets)
+            case .paper: PapersSheet(letter: letter, choose: choosePaper)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 

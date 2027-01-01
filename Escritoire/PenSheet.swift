@@ -6,46 +6,51 @@ struct PenSheet: View {
     /// How many sheets the page has now, once it is written.
     let sheets: Int?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isWidePanel) private var isWide
     /// The ink to go back to after trying the pencil.
     @State private var inkBefore: InkColor?
 
     var body: some View {
         ScrollView {
-            VStack(spacing: Brand.Space.inset) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Brand.Space.pair, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : PenKind.allCases.count),
-                          spacing: Brand.Space.inset) {
-                    ForEach(PenKind.allCases) { pen in penButton(pen) }
-                }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 6), spacing: Brand.Space.pair) {
-                    ForEach(letter.pen.inks) { ink in InkDot(ink: ink, isOn: letter.ink == ink) { letter.ink = ink } }
-                    AnyInkDot(ink: letter.ink) { letter.ink = $0 }
-                }
-                VStack(spacing: Brand.Space.bind) {
-                    SideBySide {
-                        Text("Neatness").brandType(.name).foregroundStyle(Brand.Colors.text)
-                        Text(neatnessName).foregroundStyle(Brand.Colors.textQuiet)
+            (isWide ? AnyLayout(HStackLayout(alignment: .top, spacing: Brand.Space.section)) : AnyLayout(VStackLayout(spacing: Brand.Space.inset))) {
+                VStack(spacing: Brand.Space.inset) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Brand.Space.pair, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : PenKind.allCases.count),
+                              spacing: Brand.Space.inset) {
+                        ForEach(PenKind.allCases) { pen in penButton(pen) }
                     }
-                    Slider(value: $letter.neatness, in: 0...1, step: 0.1)
-                }
-                // The slider itself would read out a long number.
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Neatness")
-                .accessibilityValue(neatnessName)
-                .accessibilityAdjustableAction { direction in
-                    let step = direction == .increment ? 0.2 : -0.2
-                    letter.neatness = min(1, max(0, ((letter.neatness + step) * 10).rounded() / 10))
-                }
-                VStack(spacing: Brand.Space.pair) {
-                    SideBySide {
-                        Text("Writing size").brandType(.name).foregroundStyle(Brand.Colors.text)
-                        if let sheets { Text("^[\(sheets) sheet](inflect: true)").foregroundStyle(Brand.Colors.textQuiet) }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 6), spacing: Brand.Space.pair) {
+                        ForEach(letter.pen.inks) { ink in InkDot(ink: ink, isOn: letter.ink == ink) { letter.ink = ink } }
+                        AnyInkDot(ink: letter.ink) { letter.ink = $0 }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Picker("Writing size", selection: $letter.writing) {
-                        ForEach(WritingSize.allCases) { Text($0.name).tag($0) }
+                }
+                VStack(spacing: isWide ? Brand.Space.group : Brand.Space.inset) {
+                    VStack(spacing: Brand.Space.bind) {
+                        SideBySide {
+                            Text("Neatness").brandType(.name).foregroundStyle(Brand.Colors.text)
+                            Text(neatnessName).foregroundStyle(Brand.Colors.textQuiet)
+                        }
+                        Slider(value: $letter.neatness, in: 0...1, step: 0.1)
                     }
-                    .pickerStyle(.segmented)
-                    .controlSize(.large)
+                    // The slider itself would read out a long number.
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Neatness")
+                    .accessibilityValue(neatnessName)
+                    .accessibilityAdjustableAction { direction in
+                        let step = direction == .increment ? 0.2 : -0.2
+                        letter.neatness = min(1, max(0, ((letter.neatness + step) * 10).rounded() / 10))
+                    }
+                    VStack(spacing: Brand.Space.pair) {
+                        SideBySide {
+                            Text("Writing size").brandType(.name).foregroundStyle(Brand.Colors.text)
+                            if let sheets { Text("^[\(sheets) sheet](inflect: true)").foregroundStyle(Brand.Colors.textQuiet) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Picker("Writing size", selection: $letter.writing) {
+                            ForEach(WritingSize.allCases) { Text($0.name).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .controlSize(.large)
+                    }
                 }
             }
             .padding(.horizontal, Brand.Space.inset)

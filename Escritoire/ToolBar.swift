@@ -4,11 +4,12 @@ import SwiftUI
 /// The bar under a page: equal tools in one rounded row.
 struct ToolBar<Content: View>: View {
     @ViewBuilder let content: Content
+    @Environment(\.toolsInTopBar) private var isInTopBar
 
     var body: some View {
         HStack(spacing: Brand.Space.bind) { content }
             .padding(.horizontal, Brand.Space.pair)
-            .frame(maxWidth: .infinity, minHeight: Brand.Size.choice)
+            .frame(maxWidth: .infinity, minHeight: isInTopBar ? Brand.Size.touch : Brand.Size.choice)
             // Within reach of each other on an iPad too.
             .frame(maxWidth: 560)
             .floating(in: .capsule)
@@ -21,13 +22,14 @@ struct ToolLabel<Picture: View>: View {
     let name: LocalizedStringKey
     var isOn = false
     @ViewBuilder let picture: Picture
+    @Environment(\.toolsInTopBar) private var isInTopBar
 
     var body: some View {
-        VStack(spacing: Brand.Space.bind) {
+        (isInTopBar ? AnyLayout(HStackLayout(spacing: Brand.Space.pair)) : AnyLayout(VStackLayout(spacing: Brand.Space.bind))) {
             picture.frame(height: Brand.Size.icon)
-            Text(name).font(.caption2.weight(.medium)).foregroundStyle(Brand.Colors.text).lineLimit(1).minimumScaleFactor(0.8)
+            Text(name).font(isInTopBar ? .subheadline.weight(.medium) : .caption2.weight(.medium)).foregroundStyle(Brand.Colors.text).lineLimit(1).minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity, minHeight: Brand.Size.choice - Brand.Space.pair)
+        .frame(maxWidth: .infinity, minHeight: isInTopBar ? Brand.Size.touch - Brand.Space.pair : Brand.Size.choice - Brand.Space.pair)
         .background(isOn ? Brand.Colors.well : .clear, in: .capsule)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)

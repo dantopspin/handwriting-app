@@ -112,6 +112,14 @@ Off by default in the engine (`PageStyle.isJoined`). Not yet tried on the iPhone
 - Upright: the page, eight envelopes in one row, "Earlier", "New page" in the middle below. With no pages yet, the envelopes lie in two rows
 - No ruled lines behind the title, on iPhone too. Older drawings still show them
 
+**Writing screen on iPad drawn, approved and built (user, 1 Jan 2027):** ipad-writing-screen.png. It replaces the iPad writing screen in new-features-ipad-*.png.
+- Sideways: Hand, Ink and Paper always open beside the page. Upright: the same panel under it. The whole sheet stays in view
+- The panel goes while on-screen keys are up, and stays with a connected keyboard. Tools for a word open at the word. "Add" is a small list at its button
+- In a small window (Split View) it works like the iPhone. Code: PadRoom.swift
+- Different from the drawing: the top bar spans the whole window, so Send is above the side panel and not beside it; the tools in the top bar have their names beside the pictures
+- The editor for a stack of cards (CardsView) still has the iPhone layout
+- Checked as pictures at iPad size on the Mac only. To try on an iPad: touch, the "Add" list, rotating, and the first letters typed after opening the app. On iPhone the keyboard watch lost a letter there, so it is off on iPhone
+
 **All pages, search and settings on iPad drawn (approved by the user, 1 Jan 2027):** more-screens-ipad-light/dark.png. Not built yet.
 - All pages: page pictures on the desk, newest first, four across sideways and three upright. No "Today" headings; the date stands under each page. Delete by holding a page
 - Search: the same pictures with the matching line below, the word in FFE066 with black letters, in dark too

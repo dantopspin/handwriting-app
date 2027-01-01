@@ -8,6 +8,7 @@ struct PapersSheet: View {
     let choose: (Paper) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    @Environment(\.isWidePanel) private var isWide
     @State private var own = OwnPapers.all
     @State private var isAsking = false
     @State private var isScanning = false
@@ -30,8 +31,9 @@ struct PapersSheet: View {
 
     var body: some View {
         let paper = letter.paper, occasion = letter.occasion
-        VStack(spacing: 0) {
-            PageSizes(chosen: letter.size) { letter.size = $0 }
+        // In a low panel the sizes stand beside the papers.
+        (isWide ? AnyLayout(HStackLayout(alignment: .top, spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))) {
+            PageSizes(chosen: letter.size) { letter.size = $0 }.frame(maxWidth: isWide ? 330 : .infinity)
             ShelfList(shelves: Shelf.all, name: { shelf in
                 switch shelf {
                 case .yours: String(localized: "Yours")
@@ -44,7 +46,7 @@ struct PapersSheet: View {
                 case .suggested: occasion.papers
                 case .group(let group): group.papers
                 }
-            }, columns: typeSize.isAccessibilitySize ? 2 : 3,
+            }, columns: (typeSize.isAccessibilitySize ? 2 : 3) + (isWide ? 1 : 0),
                       start: (paper.photo != nil ? .yours : occasion.papers.contains(paper) ? .suggested : .group(paper.group), paper)) { shelf in
                 if shelf == .yours {
                     Text(isAdding ? "Adding your paper…" : UIDevice.current.userInterfaceIdiom == .pad ? "Your photos stay on this iPad." : "Your photos stay on this iPhone.")

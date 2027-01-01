@@ -187,6 +187,11 @@ struct PaperStack: View {
     }
 }
 
+/// What is in sight of a page. Not observed: it is only asked for when something is placed on the page.
+final class PageSight {
+    var seen = 0.0...Double.infinity
+}
+
 /// A page that fills an iPhone from edge to edge. Smaller sheets, and all of them on an iPad, lie on the desk.
 struct PageScroll<Content: View>: View {
     let paper: Paper
@@ -194,12 +199,22 @@ struct PageScroll<Content: View>: View {
     let page: Page?
     /// Room below the page, so that all of it can be read above a panel.
     var below = 0.0
+    /// A whole sheet is in view, with nothing lying over it.
+    var showsWhole = false
+    /// The widest a full sheet gets on an iPad.
+    var widest = 760.0
+    /// Told which part of the page is in sight, in points.
+    var sight: PageSight?
     /// Given the points for one unit of the page.
     @ViewBuilder let content: (Double) -> Content
 
     private func width(in area: CGSize) -> Double {
         let isWide = area.width > 600
-        if size.fillsScreen { return isWide ? min(760, area.width - 2 * Brand.Space.group) : area.width }
+        if showsWhole {
+            let room = min(size.fillsScreen ? widest : 560, area.width - 2 * Brand.Space.group)
+            return min(room, max(120, (area.height - 2 * Brand.Space.item) * 1000 / size.height))
+        }
+        if size.fillsScreen { return isWide ? min(widest, area.width - 2 * Brand.Space.group) : area.width }
         let width = isWide ? 560 : area.width - 2 * Brand.Space.inset
         // While something is chosen for it, a whole small sheet is seen above the panel.
         return below > 0 ? min(width, max(120, (area.height - below - 2 * Brand.Space.item) * 1000 / size.height)) : width
@@ -207,7 +222,7 @@ struct PageScroll<Content: View>: View {
 
     var body: some View {
         GeometryReader { area in
-            let fills = size.fillsScreen && area.size.width <= 600
+            let fills = size.fillsScreen && area.size.width <= 600 && !showsWhole
             let width = width(in: area.size), scale = width / 1000
             // For a moment, a page of another size may still be there.
             let sheets = page.map(\.papers) ?? [Page.Sheet(rows: 0..<0, top: 0, height: size.height, first: 0)]
@@ -223,6 +238,9 @@ struct PageScroll<Content: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.never)
+            .onScrollGeometryChange(for: CGRect.self) { $0.visibleRect } action: { _, seen in
+                sight?.seen = (seen.minY - Brand.Space.item)...(seen.maxY - Brand.Space.item)
+            }
             .background {
                 // The same paper goes on behind the bars.
                 if fills { PaperGround(paper: paper).ignoresSafeArea() }

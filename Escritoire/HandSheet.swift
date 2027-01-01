@@ -6,6 +6,7 @@ struct HandSheet: View {
     let choose: (HandChoice) -> Void
     @Environment(HandStore.self) private var hands
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isWidePanel) private var isWide
     @State private var isWritingHand = false
 
     /// The user's own hand, or a group of ready ones.
@@ -33,7 +34,7 @@ struct HandSheet: View {
             case .own: hands.isReady ? [.mine] : []
             case .group(let group): group.hands
             }
-        }, columns: typeSize.isAccessibilitySize ? 1 : 2, start: (start, letter.hand)) { shelf in
+        }, columns: (typeSize.isAccessibilitySize ? 1 : 2) * (isWide ? 2 : 1), start: (start, letter.hand)) { shelf in
             if shelf == .own { own }
         } tile: { hand in
             HandTile(hand: hand, isOn: hand == letter.hand, text: words, ink: letter.ink) { choose(hand) }

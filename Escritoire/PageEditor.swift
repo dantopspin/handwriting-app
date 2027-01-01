@@ -20,6 +20,11 @@ struct PageEditor: View {
     /// The page is also seen above that panel.
     let isChoosing: Bool
     let start: PageStart
+    /// Where that panel is on an iPad, and whether it is open now.
+    let room: Room
+    let hasPanel: Bool
+    /// Told when somebody starts or stops typing on the page, and opens or closes the panel for titles and lists.
+    let changed: (_ isTyping: Bool, _ isStyling: Bool) -> Void
 
     @Environment(HandStore.self) private var hands
     @State private var live: LiveInk
@@ -76,11 +81,15 @@ struct PageEditor: View {
         }
     }
 
-    init(letter: Letter, drawing: PageDrawing?, start: PageStart, isChoosing: Bool, marks: @escaping () -> [Mark], prepare: @escaping () -> Void,
+    init(letter: Letter, drawing: PageDrawing?, start: PageStart, isChoosing: Bool, room: Room = .narrow, hasPanel: Bool = false, changed: @escaping (_ isTyping: Bool, _ isStyling: Bool) -> Void = { _, _ in },
+         marks: @escaping () -> [Mark], prepare: @escaping () -> Void,
          name: @escaping (String) -> Void, openLook: @escaping (Look) -> Void, madeSmaller: @escaping () -> Void,
          finish: @escaping (PageDrawing?) -> Void) {
         self.start = start
         self.isChoosing = isChoosing
+        self.room = room
+        self.hasPanel = hasPanel
+        self.changed = changed
         self.marks = marks
         self.openLook = openLook
         self.madeSmaller = madeSmaller
@@ -110,7 +119,7 @@ struct PageEditor: View {
     }
 
     private func livePage(_ part: PagePart) -> some View {
-        PageScroll(paper: letter.paper, size: letter.size, page: live.drawing?.page, below: isChoosing ? Panel.height - 30 : 0) { scale in
+        PageScroll(paper: letter.paper, size: letter.size, page: live.drawing?.page, below: isChoosing ? Panel.height - 30 : 0, widest: room.typingWidth) { scale in
             if let drawing = live.drawing { PageInk(drawing: drawing, ink: letter.ink, paper: letter.paper).allowsHitTesting(false) }
             if part.text.isEmpty, part.lines == nil {
                 // Paper stays light in Dark Mode, and so does this.
@@ -140,6 +149,9 @@ struct PageEditor: View {
             case .text: if blanks > 0 { fillNext() } else if let last = parts.last(where: \.isText) { focus = last.id }
             }
         }
+        .onChange(of: isTyping, initial: true) { changed(isTyping, isStyling) }
+        .onChange(of: isStyling) { changed(isTyping, isStyling) }
+        .onChange(of: isAdding) { if !isAdding, room != .narrow { openAfterList() } }
         .onChange(of: isChoosing) { if isChoosing { closeKeyboard() } }
         .onChange(of: parts) {
             letter.parts = parts
@@ -174,6 +186,11 @@ struct PageEditor: View {
             }
         }
         .toolbar {
+            if room == .side {
+                ToolbarItem(placement: .principal) {
+                    tools.frame(width: hasPanel ? 210 : 540).environment(\.toolsInTopBar, true)
+                }
+            }
             if liveText != nil {
                 ToolbarItem(placement: .topBarTrailing) { Button("Done", action: write).fontWeight(.semibold).disabled(!letter.hasText || reading != nil) }
             } else if !isStyling, focus != nil || formula != nil || cell != nil { DoneItem(action: closeKeyboard) }
@@ -200,11 +217,8 @@ struct PageEditor: View {
         .alert(notice?.title ?? "", isPresented: Binding { notice != nil } set: { if !$0 { notice = nil } }, presenting: notice) { _ in
             Button("OK") {}
         } message: { Text($0.message) }
-        .sheet(isPresented: $isAdding, onDismiss: open) {
-            AddSheet {
-                next = $0
-                isAdding = false
-            }
+        .sheet(isPresented: Binding { isAdding && room == .narrow } set: { isAdding = $0 }, onDismiss: { if room == .narrow { open() } }) {
+            AddSheet { added($0) }
         }
     }
 
@@ -263,7 +277,7 @@ struct PageEditor: View {
                 }
                 .buttonStyle(ToolStyle())
             }
-            if !isChoosing { tools }
+            if !isChoosing, room != .side { tools }
             if liveText == nil { writeButton }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -273,7 +287,12 @@ struct PageEditor: View {
 
     private var tools: some View {
         ToolBar {
-            LookTools(letter: letter, open: openLook)
+            if !hasPanel {
+                LookTools(letter: letter) { look in
+                    openLook(look)
+                    if room != .narrow { closeKeyboard() }
+                }
+            }
             Button { toggleStyling() } label: { ToolLabel(name: "Style", symbol: "textformat", isOn: isStyling) }
                 .accessibilityHint("Titles, lists and letter sizes")
                 .accessibilityAddTraits(isStyling ? .isSelected : [])
@@ -282,6 +301,10 @@ struct PageEditor: View {
                 isAdding = true
             } label: { ToolLabel(name: "Add", symbol: "plus") }
                 .accessibilityHint("Speech, a photo, a file, a formula, a table, a ready text or a new page")
+                // At its button, where the finger is already.
+                .popover(isPresented: Binding { isAdding && room != .narrow } set: { isAdding = $0 }) {
+                    AddList { added($0) }.frame(width: 308).padding(.vertical, Brand.Space.pair).environment(\.toolsInTopBar, false)
+                }
         }
         .buttonStyle(ToolStyle())
         .disabled(reading != nil)
@@ -305,6 +328,8 @@ struct PageEditor: View {
         .buttonStyle(MainButtonStyle())
         .disabled(!letter.hasText || reading != nil)
     }
+
+    private var isTyping: Bool { focus != nil || formula != nil || cell != nil }
 
     private func closeKeyboard() {
         focus = nil
@@ -426,6 +451,19 @@ struct PageEditor: View {
     }
 
     // MARK: Adding and removing
+
+    private func added(_ choice: AddSheet.Choice) {
+        next = choice
+        isAdding = false
+    }
+
+    /// A camera or a list of files can only come up once the small list has gone.
+    private func openAfterList() {
+        Task {
+            try? await Task.sleep(for: .seconds(0.4))
+            open()
+        }
+    }
 
     private func open() {
         defer { next = nil }
@@ -559,21 +597,7 @@ struct AddSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 0) {
-                    row("Dictate", "mic") { add(.dictation) }
-                    line
-                    row("Photo of a page", "camera") { add(.photo) }
-                    line
-                    row("PDF, Word, Pages and more", "doc.text") { add(.file) }
-                    line
-                    row("Formula", "x.squareroot") { add(.content(.formula(MathLine()))) }
-                    line
-                    row("Table", "tablecells") { add(.content(.table(TableField.new))) }
-                    line
-                    row("Ready text", "envelope") { add(.readyText) }
-                    line
-                    row("New page", "doc.badge.plus") { add(.newPage) }
-                }
+                AddList(add: add)
                 .background(Brand.Colors.surface, in: .rect(cornerRadius: Brand.Radius.card))
                 .padding(.horizontal, Brand.Space.inset)
                 .padding(.vertical, Brand.Space.pair)
@@ -591,6 +615,29 @@ struct AddSheet: View {
         .presentationDetents([.height(height + 76 - foot)])
         .presentationDragIndicator(.visible)
         .presentationBackground(Brand.Colors.ground)
+    }
+}
+
+/// The things themselves: in a sheet on iPhone, and in a small list at the button on iPad.
+struct AddList: View {
+    let add: (AddSheet.Choice) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            row("Dictate", "mic") { add(.dictation) }
+            line
+            row("Photo of a page", "camera") { add(.photo) }
+            line
+            row("PDF, Word, Pages and more", "doc.text") { add(.file) }
+            line
+            row("Formula", "x.squareroot") { add(.content(.formula(MathLine()))) }
+            line
+            row("Table", "tablecells") { add(.content(.table(TableField.new))) }
+            line
+            row("Ready text", "envelope") { add(.readyText) }
+            line
+            row("New page", "doc.badge.plus") { add(.newPage) }
+        }
     }
 
     private var line: some View { Divider().padding(.leading, Brand.Space.inset + Brand.Size.icon + Brand.Space.item).padding(.trailing, Brand.Space.inset) }
