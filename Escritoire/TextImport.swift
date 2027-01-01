@@ -258,8 +258,9 @@ nonisolated enum TextImport {
 /// A Word file is a zip archive with the text in one XML file.
 nonisolated enum WordFile {
     static func read(_ data: Data) throws -> [PagePart.Content] {
-        guard let xml = ZipFile(data).file(named: "word/document.xml") else { throw TextImport.Problem.unreadable }
-        let reader = Reader()
+        let zip = ZipFile(data)
+        guard let xml = zip.file(named: "word/document.xml") else { throw TextImport.Problem.unreadable }
+        let reader = Reader(lists: WordLists(numbering: zip.file(named: "word/numbering.xml"), styles: zip.file(named: "word/styles.xml")))
         let parser = XMLParser(data: xml)
         parser.delegate = reader
         guard parser.parse() else { throw TextImport.Problem.unreadable }
@@ -270,16 +271,22 @@ nonisolated enum WordFile {
         private var contents: [PagePart.Content] = []
         private var text = "", paragraph = "", cell = ""
         private var rows: [[String]] = [], row: [String] = []
-        private var tables = 0, skipped = 0, isText = false, isItem = false, lastWasItem = false
+        private var tables = 0, skipped = 0, isText = false, lastWasItem = false
         private var lastParagraph = ""
+        private let lists: WordLists
+        private var list: String?, level: Int?, style: String?, sign: ItemSign?
+
+        init(lists: WordLists) { self.lists = lists }
 
         func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?, attributes: [String: String]) {
-            // The same words again, for old versions of Word.
-            if name == "mc:Fallback" { skipped += 1 }
+            // The same words again, for old versions of Word, and how a paragraph was before a change.
+            if name == "mc:Fallback" || name == "w:pPrChange" { skipped += 1 }
             guard skipped == 0 else { return }
             switch name {
-            case "w:p": if tables == 0 { paragraph = ""; isItem = false }
-            case "w:numPr": isItem = true
+            case "w:p": if tables == 0 { paragraph = "" }; (list, level, style, sign) = (nil, nil, nil, nil)
+            case "w:pStyle": style = attributes["w:val"]
+            case "w:numId": list = attributes["w:val"]
+            case "w:ilvl": level = attributes["w:val"].flatMap(\.listNumber)
             case "w:t": isText = true
             case "w:tab": write(" ")
             case "w:br", "w:cr": write(attributes["w:type"] == "page" ? "" : "\n")
@@ -296,10 +303,13 @@ nonisolated enum WordFile {
         }
 
         func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
-            if name == "mc:Fallback" { skipped -= 1; return }
+            if name == "mc:Fallback" || name == "w:pPrChange" { skipped -= 1; return }
             guard skipped == 0 else { return }
             switch name {
             case "w:t": isText = false
+            case "w:pPr":
+                sign = lists.next(list: list, level: level, style: style)
+                if tables > 0, let number = sign?.number { cell += number }
             case "w:p": if tables == 0 { addParagraph() } else { cell += " " }
             case "w:tc": if tables == 1 { row.append(cell.split(whereSeparator: \.isWhitespace).joined(separator: " ")) }
             case "w:tr": if tables == 1 { rows.append(row) }
@@ -309,10 +319,11 @@ nonisolated enum WordFile {
         }
 
         private func addParagraph() {
+            let isItem = sign != nil
             // Word leaves a space between paragraphs that is not in the text. Short lines, as in an address, stay together.
             let isLong = paragraph.count > 60 || lastParagraph.count > 60
             if isLong, !(isItem && lastWasItem), !text.isEmpty { text += "\n" }
-            text += (isItem && !paragraph.isEmpty ? "• " : "") + paragraph + "\n"
+            text += (paragraph.isEmpty ? "" : sign?.text ?? "") + paragraph + "\n"
             lastParagraph = paragraph
             lastWasItem = isItem
         }
@@ -422,8 +433,8 @@ nonisolated enum SlidesFile {
     private final class Reader: NSObject, XMLParserDelegate {
         private enum Place { case title, list, other, footer }
         private var title = "", contents: [PagePart.Content] = []
-        private var place = Place.other, paragraphs: [(text: String, hasDot: Bool)] = []
-        private var paragraph = "", hasDot = false, cell = ""
+        private var place = Place.other, paragraphs: [(text: String, sign: ItemSign?)] = []
+        private var paragraph = "", hasDot = false, number: (kind: String, start: Int)?, level = 0, counter = SlideCounter(), cell = ""
         private var rows: [[String]] = [], row: [String] = []
         private var skipped = 0, isText = false, isTable = false, isHidden = false
 
@@ -432,7 +443,7 @@ nonisolated enum SlidesFile {
             guard skipped == 0 else { return }
             switch name {
             case "p:sld": isHidden = ["0", "false"].contains(attributes["show"])
-            case "p:sp": place = .other; paragraphs = []
+            case "p:sp": place = .other; paragraphs = []; counter = SlideCounter()
             case "p:ph":
                 place = switch attributes["type"] {
                 case "title", "ctrTitle": .title
@@ -441,14 +452,16 @@ nonisolated enum SlidesFile {
                 // The main text of a slide has dots unless it says otherwise.
                 default: .list
                 }
-            case "a:p": paragraph = ""; hasDot = place == .list
+            case "a:p": paragraph = ""; hasDot = place == .list; number = nil; level = 0
+            case "a:pPr": level = attributes["lvl"].flatMap(\.listNumber) ?? 0
             case "a:buNone": hasDot = false
-            case "a:buChar", "a:buAutoNum": hasDot = true
+            case "a:buChar": hasDot = true
+            case "a:buAutoNum": number = (attributes["type"] ?? "arabicPeriod", attributes["startAt"].flatMap(\.listNumber) ?? 1)
             case "a:t": isText = true
             case "a:br": paragraph += place == .title || isTable ? " " : "\n"
             case "a:tbl": isTable = true; rows = []
             case "a:tr": row = []
-            case "a:tc": cell = ""
+            case "a:tc": cell = ""; counter = SlideCounter()
             default: break
             }
         }
@@ -463,7 +476,10 @@ nonisolated enum SlidesFile {
             switch name {
             case "a:t": isText = false
             case "a:p":
-                if isTable { cell += paragraph + " " } else if paragraph.contains(where: { !$0.isWhitespace }) { paragraphs.append((paragraph, hasDot)) }
+                guard paragraph.contains(where: { !$0.isWhitespace }) else { break }
+                let sign = number.map { ItemSign.number(counter.next($0.kind, start: $0.start, level: level)) } ?? (hasDot ? .dot : nil)
+                if number == nil { counter.skip(level: level) }
+                if isTable { cell += (sign?.number ?? "") + paragraph + " " } else { paragraphs.append((paragraph, sign)) }
             case "a:tc": row.append(cell.split(whereSeparator: \.isWhitespace).joined(separator: " "))
             case "a:tr": rows.append(row)
             case "a:tbl": isTable = false; addTable()
@@ -481,7 +497,7 @@ nonisolated enum SlidesFile {
             case .list, .other:
                 // A single sentence is not a list.
                 let isList = paragraphs.count > 1
-                contents.append(.text(paragraphs.map { (isList && $0.hasDot ? "• " : "") + $0.text }.joined(separator: "\n")))
+                contents.append(.text(paragraphs.map { ((isList ? $0.sign?.text : $0.sign?.number) ?? "") + $0.text }.joined(separator: "\n")))
             }
         }
 

@@ -463,7 +463,14 @@ nonisolated enum OpenFile {
         let zip = ZipFile(data)
         if let list = zip.file(named: "META-INF/manifest.xml"), XMLAttributes.of("manifest:algorithm", in: list)?.isEmpty == false { throw TextImport.Problem.locked }
         guard let xml = zip.file(named: "content.xml") else { throw TextImport.Problem.unreadable }
-        let reader = Reader(), parser = XMLParser(data: xml)
+        let reader = Reader()
+        // Some lists have their looks in the file of styles.
+        if let styles = zip.file(named: "styles.xml") {
+            let parser = XMLParser(data: styles)
+            parser.delegate = reader
+            parser.parse()
+        }
+        let parser = XMLParser(data: xml)
         parser.delegate = reader
         guard parser.parse() else { throw TextImport.Problem.unreadable }
         return reader.finish()
@@ -473,9 +480,13 @@ nonisolated enum OpenFile {
         private static let left: Set<String> = ["office:annotation", "text:tracked-changes", "presentation:notes", "text:note", "table:covered-table-cell", "text:ruby-text", "svg:title", "svg:desc"]
         private var found = FoundContents(), paragraph = "", depth = 0, skipped = 0
         private var tables = 0, rows: [[String]] = [], row: [String] = [], cell = "", cellTimes = 1, rowTimes = 1, items = 0, startsItem = false
-        private var isSheet = false, lastWasLong = false
+        private var isSheet = false, lastWasLong = false, isBody = false, lists = OpenLists()
 
         func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?, attributes: [String: String]) {
+            // The file of styles has words too, at the head and foot of a page.
+            if name == "office:body" { isBody = true }
+            if isBody || name.hasPrefix("text:list-") { lists.start(name, attributes) }
+            guard isBody else { return }
             if Self.left.contains(name) { skipped += 1 }
             guard skipped == 0 else { return }
             func times(_ key: String) -> Int { attributes[key].flatMap { Int($0) } ?? 1 }
@@ -501,17 +512,21 @@ nonisolated enum OpenFile {
         }
 
         func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
+            if isBody || name == "text:list-style" { lists.end(name) }
+            guard isBody else { return }
             if Self.left.contains(name) { skipped -= 1; return }
             guard skipped == 0 else { return }
             switch name {
             case "text:p", "text:h":
                 depth -= 1
                 guard depth == 0 else { return }
-                if tables > 0 { cell += paragraph + " "; return }
+                let sign = items > 0 && startsItem ? lists.next() : nil
+                startsItem = false
+                if tables > 0 { cell += (sign?.number ?? "") + paragraph + " "; return }
                 let isItem = items > 0, isLong = paragraph.count > 60
                 if name == "text:h" || !isItem && (isLong || lastWasLong), !found.text.isEmpty { found.text += "\n" }
-                found.text += (isItem && startsItem && !paragraph.isEmpty ? "• " : "") + paragraph + "\n" + (name == "text:h" ? "\n" : "")
-                startsItem = false; lastWasLong = isLong && !isItem
+                found.text += (paragraph.isEmpty ? "" : sign?.text ?? "") + paragraph + "\n" + (name == "text:h" ? "\n" : "")
+                lastWasLong = isLong && !isItem
             case "text:list-item": items -= 1
             case "table:table-cell":
                 // A sheet has thousands of empty cells at its end, written as one.
