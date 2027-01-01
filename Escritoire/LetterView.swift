@@ -19,6 +19,10 @@ struct LetterView: View {
     /// The new page is already on screen while it is being checked.
     @State private var isCheckingBehind = false
     @State private var note: Note?
+    /// A long file was added, and this page is written smaller because of it.
+    @State private var wasMadeSmaller = false
+    /// How many sheets it would have with the usual writing. Said once.
+    @State private var sheetsBefore: Int?
     @State private var job: Task<Void, Never>?
     @State private var selection: ClosedRange<Int>?
     @State private var markingSince: Date?
@@ -58,7 +62,8 @@ struct LetterView: View {
         Group {
             if isEditing {
                 PageEditor(letter: letter, drawing: drawing, start: start, isChoosing: isChoosing, marks: { letter.marks.moved(from: wordsBefore, to: words) },
-                           prepare: { prepare() }, name: { typedTitle = $0 }, openLook: open, finish: finishTyping)
+                           prepare: { prepare() }, name: { typedTitle = $0 }, openLook: open, madeSmaller: { wasMadeSmaller = true },
+                           finish: finishTyping)
             } else { page }
         }
         .deskBackground()
@@ -102,7 +107,7 @@ struct LetterView: View {
             }
         }
         .fullScreenCover(isPresented: $isMakingCards) { CardsView(letter: letter) }
-        .sheet(isPresented: $isChoosing) { LookSheet(letter: letter, look: $look, chooseHand: choose, choosePaper: choose) }
+        .sheet(isPresented: $isChoosing) { LookSheet(letter: letter, look: $look, sheets: isEditing ? nil : drawing?.page.written.count, chooseHand: choose, choosePaper: choose) }
         .onAppear {
             if known == nil { known = letter.version }
             guard drawing == nil, !isEditing else { return }
@@ -113,6 +118,7 @@ struct LetterView: View {
         .onChange(of: letter.ink) { remember(); save() }
         .onChange(of: letter.pen) { remember(); save(); redraw() }
         .onChange(of: letter.size) { if remember() { save(); redraw(thenCheck: true) } }
+        .onChange(of: letter.writing) { sheetsBefore = nil; if remember() { save(); redraw(thenCheck: true) } }
         .onChange(of: letter.neatness) { if remember() { save(); redraw(thenCheck: true) } }
         .onChange(of: scenePhase) { if scenePhase != .active { save() } }
         .onChange(of: hands.revision) { if letter.hand == .mine, !isEditing { redraw(thenCheck: true) } }
@@ -127,8 +133,17 @@ struct LetterView: View {
         letter.lastWritten = .now
         if letter.modelContext == nil { context.insert(letter); known = letter.version } else { remember() }
         save()
+        if wasMadeSmaller { wasMadeSmaller = false; countSheets() }
         // What was written while typing only has to be read back.
         if written != nil { redraw(thenCheck: true) } else { write() }
+    }
+
+    private func countSheets() {
+        guard letter.writing == .small else { return }
+        Task {
+            let before = await PageDrawing.sheets(for: letter.blocks, hand: await hands.hand(letter.hand), style: letter.style(writing: .large))
+            if !isEditing, letter.writing == .small { sheetsBefore = before }
+        }
     }
 
     /// SwiftData also saves by itself, but only now and then, and a page closed before that would lose changes.
@@ -204,6 +219,8 @@ struct LetterView: View {
             // Words that are all fine need no message.
             if isChecking && !isCheckingBehind || (note != nil && note != .correct) {
                 status
+            } else if let sheetsBefore, let now = drawing?.page.written.count, now < sheetsBefore, selection == nil {
+                smaller(now, instead: sheetsBefore)
             } else if !hasMarked, selection == nil, drawing != nil, started == nil, !isChecking {
                 Text("Tap a word to highlight it, color it or underline it.")
                     .font(.footnote)
@@ -224,6 +241,23 @@ struct LetterView: View {
         .animation(reduceMotion ? Brand.Motion.reduced : Brand.Motion.change, value: letter.markData)
     }
 
+    private func smaller(_ now: Int, instead before: Int) -> some View {
+        HStack(spacing: Brand.Space.item) {
+            Text("Written smaller:\n^[\(now) sheet](inflect: true) instead of \(before)")
+                .font(.footnote)
+                .foregroundStyle(Brand.Colors.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Make larger") { letter.writing = .large }
+                .fontWeight(.semibold)
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+        }
+        .padding(.leading, Brand.Space.inset)
+        .padding(.trailing, Brand.Space.pair)
+        .padding(.vertical, Brand.Space.pair)
+        .floating(in: .rect(cornerRadius: Brand.Radius.card))
+    }
+
     private func closePanels() { isChoosing = false }
 
     private func open(_ look: Look) {
@@ -237,6 +271,7 @@ struct LetterView: View {
                 job?.cancel()
                 started = nil
                 wordsBefore = words
+                sheetsBefore = nil
                 isEditing = true
             } label: { ToolLabel(name: "Text", symbol: "character.cursor.ibeam") }
                 .accessibilityHint("Changes the text")

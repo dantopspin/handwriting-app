@@ -80,7 +80,7 @@ nonisolated struct Paper: Decodable, Identifiable, Hashable, Sendable {
     private static let borderInset = 64.0
 
     /// The writing has one size on each paper, whatever is written. So no word moves while another is typed.
-    func style(neatness: Double, size: PageSize = .usual) -> PageStyle {
+    func style(neatness: Double, size: PageSize = .usual, writing: WritingSize = .large) -> PageStyle {
         var style = PageStyle(margin: 96, largestXHeight: 26, smallestXHeight: 26, lineHeight: 3.6, minimumHeight: 1180, emptyLine: 0.75, neatness: neatness)
         if let ruling {
             style.lineHeight = ruling == .wide ? 4.4 : 3.4
@@ -115,11 +115,15 @@ nonisolated struct Paper: Decodable, Identifiable, Hashable, Sendable {
             style.largestXHeight *= 0.78
             style.smallestXHeight *= 0.78
         }
+        style.largestXHeight *= writing.factor
+        style.smallestXHeight *= writing.factor
         let close = PageSize.closeness(height: size.height)
         style.headroom *= close
         style.sheetHeight = size.height
         // The writing stays off whatever is printed along the foot of a sheet.
-        style.footroom = max((style.headroom + 2.4 * style.largestXHeight) * 0.62, edge * close + 1.6 * style.largestXHeight, PageExport.markRoom + 1.5 * style.largestXHeight)
+        let least = max(edge * close + 1.6 * style.largestXHeight, PageExport.markRoom + 1.5 * style.largestXHeight)
+        style.tightFootroom = least
+        style.footroom = max((style.headroom + 2.4 * style.largestXHeight) * 0.62, least)
         return style
     }
 

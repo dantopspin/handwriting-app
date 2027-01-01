@@ -93,6 +93,9 @@ public struct PageStyle: Sendable, Equatable {
     public var sheetHeight: Double?
     /// Room kept free below the last writing line of a sheet.
     public var footroom = 0.0
+    /// The least room below the last line. With it, a page that runs over by a few lines moves a little closer together,
+    /// so that nobody gets a second sheet with only a name on it.
+    public var tightFootroom: Double?
     /// Between two sheets.
     public var sheetGap = 28.0
 
@@ -204,6 +207,26 @@ public struct Composer: Sendable {
         let fitted = widest > 0 ? 0.999 * room / widest : style.largestXHeight
         let scale = min(style.largestXHeight, max(style.smallestXHeight, fitted))
 
+        var sheet = lay(parts, style: style, scale: scale, room: room, marks: marks, seed: seed, hand: hand, missing: &missing)
+        if let foot = style.tightFootroom, sheet.sheets.count > 1, sheet.lastRows <= 3 {
+            // Printed lines stay where they are. Only the foot can be used there.
+            for closer in style.emptyLine == 1 ? [1] : [1, 0.96, 0.92, 0.88] {
+                var style = style
+                style.footroom = min(foot, style.footroom)
+                style.lineHeight *= closer
+                var again = missing
+                let tight = lay(parts, style: style, scale: scale, room: room, marks: marks, seed: seed, hand: hand, missing: &again)
+                if tight.sheets.count < sheet.sheets.count { sheet = tight; break }
+            }
+        }
+        let height = sheet.sheets.last.map { $0.top + $0.height } ?? max(style.minimumHeight, sheet.baseline + style.headroom - 1.5 * scale)
+        return Page(size: CGSize(width: style.width, height: height), xHeight: scale,
+                    strokes: sheet.strokes, words: names, baselines: sheet.baselines,
+                    lineSpacing: sheet.style.lineHeight * scale, missing: missing, highlights: sheet.highlights, blocks: sheet.blocks, lines: sheet.lines, stops: sheet.stops,
+                    sizes: sheet.sizes, sheets: sheet.sheets)
+    }
+
+    private func lay(_ parts: [Written], style: PageStyle, scale: Double, room: Double, marks: [Mark], seed: UInt64, hand: Hand, missing: inout [Character]) -> Sheet {
         var sheet = Sheet(style: style, scale: scale, room: room, marks: marks, seed: seed)
         for (number, part) in parts.enumerated() {
             switch part {
@@ -221,11 +244,7 @@ public struct Composer: Sendable {
         }
         sheet.highlight()
         sheet.close()
-        let height = sheet.sheets.last.map { $0.top + $0.height } ?? max(style.minimumHeight, sheet.baseline + style.headroom - 1.5 * scale)
-        return Page(size: CGSize(width: style.width, height: height), xHeight: scale,
-                    strokes: sheet.strokes, words: names, baselines: sheet.baselines,
-                    lineSpacing: style.lineHeight * scale, missing: missing, highlights: sheet.highlights, blocks: sheet.blocks, lines: sheet.lines, stops: sheet.stops,
-                    sizes: sheet.sizes, sheets: sheet.sheets)
+        return sheet
     }
 
     /// The page while it is being filled from the top.
@@ -262,6 +281,9 @@ public struct Composer: Sendable {
             random = SeededRandom(seed: seed &+ 0x51ED)
             baseline = style.headroom + 2.4 * scale
         }
+
+        /// How many lines the last sheet has.
+        var lastRows: Int { sheets.last?.rows.count ?? 0 }
 
         /// Nothing is written on this sheet yet.
         private var isFresh: Bool { abs(baseline - top - style.headroom - 2.4 * scale) < 0.001 }

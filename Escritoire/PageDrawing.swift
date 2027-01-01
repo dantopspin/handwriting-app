@@ -219,6 +219,13 @@ nonisolated extension Page {
     func printedLine(on sheet: Sheet) -> Double { sheet.first + xHeight * 0.16 }
 }
 
+extension PageDrawing {
+    /// How many sheets this would fill.
+    @concurrent nonisolated static func sheets(for blocks: [Block], hand: Hand, style: PageStyle) async -> Int {
+        Composer(style: style).compose(blocks, in: hand).written.count
+    }
+}
+
 /// A saved page, drawn from its text whenever something about it changes.
 struct LetterPreview: View {
     let letter: Letter
@@ -226,7 +233,7 @@ struct LetterPreview: View {
     @State private var drawing: PageDrawing?
 
     private struct Key: Hashable {
-        var text: String, parts: Data, hand: HandChoice, pen: PenKind, paper: String, size: PageSize
+        var text: String, parts: Data, hand: HandChoice, pen: PenKind, paper: String, size: PageSize, writing: WritingSize
         var neatness: Double, seed: Int, attempts: [Int: Int], marks: Data, revision: Int
     }
 
@@ -242,7 +249,7 @@ struct LetterPreview: View {
             }
         }
         .clipped()
-        .task(id: Key(text: letter.text, parts: letter.partData, hand: letter.hand, pen: letter.pen, paper: letter.paper.id, size: letter.size, neatness: letter.neatness,
+        .task(id: Key(text: letter.text, parts: letter.partData, hand: letter.hand, pen: letter.pen, paper: letter.paper.id, size: letter.size, writing: letter.writing, neatness: letter.neatness,
                       seed: letter.seed, attempts: letter.attempts, marks: letter.markData, revision: letter.hand == .mine ? hands.revision : 0)) {
             let hand = await hands.hand(letter.hand)
             let new = await PageDrawing.make(letter.blocks, hand: hand, style: letter.style, marks: letter.marks, seed: letter.seed,

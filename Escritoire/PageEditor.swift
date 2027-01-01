@@ -14,6 +14,8 @@ struct PageEditor: View {
     let finish: (PageDrawing?) -> Void
     /// Opens the panel for hand, ink and paper.
     let openLook: (Look) -> Void
+    /// Told when a long file made the writing smaller.
+    let madeSmaller: () -> Void
     let marks: () -> [Mark]
     /// The page is also seen above that panel.
     let isChoosing: Bool
@@ -75,11 +77,13 @@ struct PageEditor: View {
     }
 
     init(letter: Letter, drawing: PageDrawing?, start: PageStart, isChoosing: Bool, marks: @escaping () -> [Mark], prepare: @escaping () -> Void,
-         name: @escaping (String) -> Void, openLook: @escaping (Look) -> Void, finish: @escaping (PageDrawing?) -> Void) {
+         name: @escaping (String) -> Void, openLook: @escaping (Look) -> Void, madeSmaller: @escaping () -> Void,
+         finish: @escaping (PageDrawing?) -> Void) {
         self.start = start
         self.isChoosing = isChoosing
         self.marks = marks
         self.openLook = openLook
+        self.madeSmaller = madeSmaller
         _live = State(initialValue: LiveInk(drawing: drawing))
         self.letter = letter
         self.prepare = prepare
@@ -96,8 +100,11 @@ struct PageEditor: View {
     }
 
     private var request: LiveInk.Request? {
-        liveText.map {
-            LiveInk.Request(styled: $0.styled, hand: letter.hand, revision: letter.hand == .mine ? hands.revision : 0, style: letter.style,
+        // Lines only move closer together once the typing is done.
+        var style = letter.style
+        style.tightFootroom = nil
+        return liveText.map {
+            LiveInk.Request(styled: $0.styled, hand: letter.hand, revision: letter.hand == .mine ? hands.revision : 0, style: style,
                             marks: marks(), seed: letter.seed, attempts: letter.attempts, nib: letter.pen.nib)
         }
     }
@@ -442,12 +449,21 @@ struct PageEditor: View {
             do {
                 let result = try await TextImport.read(url)
                 guard !Task.isCancelled else { return }
+                if await isLong(with: result.contents) { letter.writing = .small; madeSmaller() }
+                guard !Task.isCancelled else { return }
                 add(result.contents)
                 if result.isShortened { notice = .shortened }
             } catch let problem as TextImport.Problem {
                 notice = .problem(problem)
             } catch {}
         }
+    }
+
+    /// The usual writing is made for letters. A file that fills more than two sheets with it is written smaller, unless somebody chose a size.
+    private func isLong(with contents: [PagePart.Content]) async -> Bool {
+        guard letter.writingName.isEmpty else { return false }
+        let all = parts.compactMap(\.block) + contents.map { PagePart(content: $0) }.compactMap(\.block)
+        return await PageDrawing.sheets(for: all, hand: await hands.hand(letter.hand), style: letter.style) > 2
     }
 
     private func add(_ contents: [PagePart.Content]) {

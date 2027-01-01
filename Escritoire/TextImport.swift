@@ -16,7 +16,7 @@ nonisolated enum TextImport {
 
     /// The kinds of files by the end of their name.
     private enum Kind: String, CaseIterable {
-        case pdf, docx, docm, doc, rtf, pptx, pptm, xlsx, xlsm, odt, ods, odp, pages, numbers, key, epub, html, htm, csv, tsv, md, markdown, txt
+        case pdf, docx, docm, doc, rtf, pptx, pptm, ppt, pps, xls, xlsx, xlsm, odt, ods, odp, pages, numbers, key, epub, html, htm, csv, tsv, md, markdown, txt
     }
 
     static let types: [UTType] = Kind.allCases.compactMap { UTType(filenameExtension: $0.rawValue) } + [.plainText]
@@ -36,12 +36,16 @@ nonisolated enum TextImport {
         if [.doc, .docx].contains(kind) {
             if data.starts(with: Data("{\\rtf".utf8)) { kind = .rtf } else if data.starts(with: Data("PK".utf8)) { kind = .docx } else if data.prefix(300).contains(Data("<html".utf8)) { kind = .html }
         }
+        if kind == .xls { if data.starts(with: Data("PK".utf8)) { kind = .xlsx } else if data.prefix(300).contains(where: { $0 == UInt8(ascii: "<") }), OldDisk(data) == nil { kind = .html } }
+        if kind == .ppt || kind == .pps, data.starts(with: Data("PK".utf8)) { kind = .pptx }
         let contents: [PagePart.Content] = switch kind {
         case .pdf: [.text(try await pdf(data))]
         case .rtf: [.text(try richText(data))]
         case .doc: try OldWordFile.read(data)
         case .docx, .docm: try unlocked(data, WordFile.read)
         case .pptx, .pptm: try unlocked(data, SlidesFile.read)
+        case .ppt, .pps: try OldSlidesFile.read(data)
+        case .xls: try OldSheetFile.read(data)
         case .xlsx, .xlsm: try unlocked(data, SheetFile.read)
         case .odt, .ods, .odp: try OpenFile.read(data)
         case .pages: try await work(data, .pages)

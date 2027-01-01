@@ -270,8 +270,14 @@ nonisolated enum SheetFile {
             guard let target = (sheet["r:id"] ?? sheet.first { $0.key.hasSuffix(":id") }?.value).flatMap({ targets[$0] }),
                   let xml = zip.file(named: target.hasPrefix("/") ? String(target.dropFirst()) : "xl/" + target) else { continue }
             let rows = Cells.read(xml, words: words, styles: styles, isFrom1904: isFrom1904)
-            if !rows.isEmpty { tables.append((sheet["name"] ?? "", rows)) }
+            tables.append((sheet["name"] ?? "", rows))
         }
+        return contents(tables)
+    }
+
+    /// All sheets that have something on them, with their names where there is more than one.
+    static func contents(_ all: [(name: String, rows: [[String]])]) -> [PagePart.Content] {
+        let tables = all.filter { !$0.rows.isEmpty }
         var found = FoundContents()
         for table in tables {
             if tables.count > 1 { found.text += "\n" + table.name + "\n" }
@@ -329,42 +335,43 @@ nonisolated enum SheetFile {
             switch name.local {
             case "numFmt": if let id = attributes["numFmtId"].flatMap({ Int($0) }) { codes[id] = attributes["formatCode"] }
             case "cellXfs": isCells = true
-            case "xf" where isCells: all.append(style(attributes["numFmtId"].flatMap { Int($0) } ?? 0))
+            case "xf" where isCells: all.append(SheetFile.style(attributes["numFmtId"].flatMap { Int($0) } ?? 0, codes: codes))
             default: break
             }
         }
         func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) { if name.local == "cellXfs" { isCells = false } }
+    }
 
-        private func style(_ id: Int) -> Style {
-            switch id {
-            case 0, 49: return .general
-            case 1, 3, 37, 38: return .decimals(0)
-            case 2, 4, 39, 40: return .decimals(2)
-            case 5, 6, 41, 42: if codes[id] == nil { return .decimals(0) }
-            case 7, 8, 43, 44: if codes[id] == nil { return .decimals(2) }
-            case 9: return .percent(0)
-            case 10: return .percent(2)
-            case 14...17, 27...31, 36, 50...58: return .date
-            case 18...21, 32...35, 45...47: return .time
-            case 22: return .dateAndTime
-            default: break
-            }
-            // "[$€-407]" is the sign for euros and the country.
-            let plain = codes[id]?.split(separator: ";").first.map(String.init)?.replacing(/\[\$([^\]\-]*)(-[^\]]*)?\]/) { $0.1 }.replacing(/[\\"]/, with: "") ?? ""
-            let sign = plain.first { "$€£¥₽₴₸₹₺₩₪".contains($0) }.map { String($0) }
-            // Words, colours and countries in the code are not part of the number.
-            guard let code = codes[id]?.split(separator: ";").first.map(String.init)?.replacing(/"[^"]*"|\[[^\]]*\]|\\.|_.|\*./, with: "").lowercased(), code != "general" else { return .general }
-            let hasDate = code.contains("y") || code.contains("d"), hasTime = code.contains("h") || code.contains("s")
-            if hasDate { return hasTime ? .dateAndTime : .date }
-            if hasTime { return .time }
-            if code.contains("m") { return .date }
-            guard code.contains(where: { "0#".contains($0) }) else { return .general }
-            let decimals = code.split(separator: ".", omittingEmptySubsequences: false).dropFirst().first?.prefix { "0#?".contains($0) }.count ?? 0
-            if let sign, let place = plain.range(of: sign), let number = plain.firstIndex(where: { "0#".contains($0) }) {
-                return place.lowerBound < number ? .money(decimals, sign, "") : .money(decimals, "", " " + sign)
-            }
-            return code.contains("%") ? .percent(decimals) : .decimals(decimals)
+    /// From the number of a format and, for those somebody made, its code.
+    static func style(_ id: Int, codes: [Int: String]) -> Style {
+        switch id {
+        case 0, 49: return .general
+        case 1, 3, 37, 38: return .decimals(0)
+        case 2, 4, 39, 40: return .decimals(2)
+        case 5, 6, 41, 42: if codes[id] == nil { return .decimals(0) }
+        case 7, 8, 43, 44: if codes[id] == nil { return .decimals(2) }
+        case 9: return .percent(0)
+        case 10: return .percent(2)
+        case 14...17, 27...31, 36, 50...58: return .date
+        case 18...21, 32...35, 45...47: return .time
+        case 22: return .dateAndTime
+        default: break
         }
+        // "[$€-407]" is the sign for euros and the country.
+        let plain = codes[id]?.split(separator: ";").first.map(String.init)?.replacing(/\[\$([^\]\-]*)(-[^\]]*)?\]/) { $0.1 }.replacing(/[\\"]/, with: "") ?? ""
+        let sign = plain.first { "$€£¥₽₴₸₹₺₩₪".contains($0) }.map { String($0) }
+        // Words, colours and countries in the code are not part of the number.
+        guard let code = codes[id]?.split(separator: ";").first.map(String.init)?.replacing(/"[^"]*"|\[[^\]]*\]|\\.|_.|\*./, with: "").lowercased(), code != "general" else { return .general }
+        let hasDate = code.contains("y") || code.contains("d"), hasTime = code.contains("h") || code.contains("s")
+        if hasDate { return hasTime ? .dateAndTime : .date }
+        if hasTime { return .time }
+        if code.contains("m") { return .date }
+        guard code.contains(where: { "0#".contains($0) }) else { return .general }
+        let decimals = code.split(separator: ".", omittingEmptySubsequences: false).dropFirst().first?.prefix { "0#?".contains($0) }.count ?? 0
+        if let sign, let place = plain.range(of: sign), let number = plain.firstIndex(where: { "0#".contains($0) }) {
+            return place.lowerBound < number ? .money(decimals, sign, "") : .money(decimals, "", " " + sign)
+        }
+        return code.contains("%") ? .percent(decimals) : .decimals(decimals)
     }
 
     static func words(_ number: Double, as style: Style, isFrom1904: Bool) -> String {
@@ -728,7 +735,8 @@ nonisolated struct OldDisk {
     var isLocked: Bool { files["EncryptedPackage"] != nil }
 
     func file(named name: String) -> Data? {
-        guard let file = files[name] else { return nil }
+        // Some programs write the names in capitals.
+        guard let file = files[name] ?? files.first(where: { $0.key.caseInsensitiveCompare(name) == .orderedSame })?.value else { return nil }
         let isSmall = file.size < 4096, next = isSmall ? smallNext : self.next, from = isSmall ? small : bytes, length = isSmall ? 64 : sector
         var all = Data(), index = file.start, steps = 0
         while next.indices.contains(index), all.count < file.size, steps < next.count {

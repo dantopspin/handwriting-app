@@ -17,6 +17,7 @@ enum Look: String, CaseIterable, Identifiable {
 struct LookSheet: View {
     @Bindable var letter: Letter
     @Binding var look: Look
+    let sheets: Int?
     let chooseHand: (HandChoice) -> Void
     let choosePaper: (Paper) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -26,7 +27,7 @@ struct LookSheet: View {
             Group {
                 switch look {
                 case .hand: HandSheet(letter: letter, choose: chooseHand)
-                case .ink: PenSheet(letter: letter)
+                case .ink: PenSheet(letter: letter, sheets: sheets)
                 case .paper: PapersSheet(letter: letter, choose: choosePaper)
                 }
             }

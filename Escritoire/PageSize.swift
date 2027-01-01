@@ -50,6 +50,27 @@ nonisolated enum PageSize: String, CaseIterable, Identifiable, Sendable {
     static func closeness(height: Double) -> Double { min(1, height / 900) }
 }
 
+/// How large the letters are on the sheet. Large is made for short letters, and small is about what a real pen does.
+nonisolated enum WritingSize: String, CaseIterable, Identifiable, Sendable {
+    case small, medium, large
+
+    var id: Self { self }
+    var factor: Double {
+        switch self {
+        case .small: 0.66
+        case .medium: 0.82
+        case .large: 1
+        }
+    }
+    var name: LocalizedStringKey {
+        switch self {
+        case .small: "Small"
+        case .medium: "Medium"
+        case .large: "Large"
+        }
+    }
+}
+
 /// The sizes beside each other, drawn to scale.
 struct PageSizes: View {
     let chosen: PageSize

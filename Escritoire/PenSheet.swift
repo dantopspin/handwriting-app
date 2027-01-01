@@ -1,15 +1,17 @@
 import SwiftUI
 
-/// Pens lying in their tray, the inks, and how neat the writing is.
+/// Pens lying in their tray, the inks, and how neat and how large the writing is.
 struct PenSheet: View {
     @Bindable var letter: Letter
+    /// How many sheets the page has now, once it is written.
+    let sheets: Int?
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The ink to go back to after trying the pencil.
     @State private var inkBefore: InkColor?
 
     var body: some View {
         ScrollView {
-            VStack(spacing: Brand.Space.group) {
+            VStack(spacing: Brand.Space.inset) {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Brand.Space.pair, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : PenKind.allCases.count),
                           spacing: Brand.Space.inset) {
                     ForEach(PenKind.allCases) { pen in penButton(pen) }
@@ -32,6 +34,18 @@ struct PenSheet: View {
                 .accessibilityAdjustableAction { direction in
                     let step = direction == .increment ? 0.2 : -0.2
                     letter.neatness = min(1, max(0, ((letter.neatness + step) * 10).rounded() / 10))
+                }
+                VStack(spacing: Brand.Space.pair) {
+                    SideBySide {
+                        Text("Writing size").brandType(.name).foregroundStyle(Brand.Colors.text)
+                        if let sheets { Text("^[\(sheets) sheet](inflect: true)").foregroundStyle(Brand.Colors.textQuiet) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Picker("Writing size", selection: $letter.writing) {
+                        ForEach(WritingSize.allCases) { Text($0.name).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .controlSize(.large)
                 }
             }
             .padding(.horizontal, Brand.Space.inset)
@@ -70,9 +84,9 @@ struct PenSheet: View {
         } label: {
             VStack(spacing: Brand.Space.pair) {
                 Color.clear
-                    .frame(height: 160)
+                    .frame(height: 116)
                     .overlay(alignment: .top) {
-                        PenDrawing(kind: pen).frame(width: 48, height: 190).offset(y: isOn ? 14 : 48)
+                        PenDrawing(kind: pen).frame(width: 48, height: 190).offset(y: isOn ? -6 : 16)
                     }
                     // The pen goes down into the shade of its tray.
                     .mask { LinearGradient(stops: [.init(color: .black, location: 0.72), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }

@@ -16,6 +16,8 @@ final class Letter {
     var paperID: String = ""
     /// Empty for the size people use where they live.
     private(set) var sizeName: String = ""
+    /// Empty until somebody chooses how large the writing is, or a long file does.
+    private(set) var writingName: String = ""
     var seed: Int = 1
     /// How often each word was rewritten by the spelling check.
     var attempts: [Int: Int] = [:]
@@ -77,7 +79,7 @@ final class Letter {
     /// Everything that can be changed on a written page, to go back to it later.
     struct Version: Equatable {
         fileprivate(set) var text: String, partData: Data, markData: Data
-        fileprivate(set) var hand: HandChoice, pen: PenKind, ink: InkColor, neatness: Double, paperID: String, sizeName: String, seed: Int
+        fileprivate(set) var hand: HandChoice, pen: PenKind, ink: InkColor, neatness: Double, paperID: String, sizeName: String, writingName: String, seed: Int
         var attempts: [Int: Int]
 
         /// The same page, except for its marks and the words that were written again.
@@ -108,12 +110,13 @@ final class Letter {
     var version: Version {
         get {
             Version(text: text, partData: partData, markData: markData, hand: hand, pen: pen, ink: ink, neatness: neatness, paperID: paperID, sizeName: sizeName,
-                    seed: seed, attempts: attempts)
+                    writingName: writingName, seed: seed, attempts: attempts)
         }
         set {
             (text, partData, markData) = (newValue.text, newValue.partData, newValue.markData)
             (hand, pen, ink, neatness) = (newValue.hand, newValue.pen, newValue.ink, newValue.neatness)
-            (paperID, sizeName, seed, attempts) = (newValue.paperID, newValue.sizeName, newValue.seed, newValue.attempts)
+            (paperID, sizeName, writingName) = (newValue.paperID, newValue.sizeName, newValue.writingName)
+            (seed, attempts) = (newValue.seed, newValue.attempts)
         }
     }
 
@@ -122,7 +125,12 @@ final class Letter {
         get { PageSize(rawValue: sizeName) ?? .usual }
         set { sizeName = newValue == .usual ? "" : newValue.rawValue }
     }
-    var style: PageStyle { paper.style(neatness: neatness, size: size) }
+    var writing: WritingSize {
+        get { WritingSize(rawValue: writingName) ?? .large }
+        set { writingName = newValue.rawValue }
+    }
+    var style: PageStyle { style(writing: writing) }
+    func style(writing: WritingSize) -> PageStyle { paper.style(neatness: neatness, size: size, writing: writing) }
 }
 
 /// What a page is for. It only chooses the starting paper, pen and ink.

@@ -58,9 +58,9 @@ Penhand comes from its App Store text of 2.6.1 (a), website (w), Google Play tex
 |---|---|---|---|
 | PDF | Yes, not scanned ones | Yes | Yes (LOCKED) |
 | Word | .docx, .doc; keeps titles, lists, bold, tables | .docx, and old .doc (Word 97 and later): Built; keeps lists and tables | Yes (LOCKED) |
-| PowerPoint | Yes | Built, .pptx | Yes |
+| PowerPoint | Yes | Built, .pptx and old .ppt | Yes |
 | Text files | .txt, Markdown, RTF, CSV, web pages | Built, all of them | Yes |
-| Excel, OpenDocument, EPUB | Yes | Built; old .xls not | Yes |
+| Excel, OpenDocument, EPUB | Yes | Built, with old .xls | Yes |
 | Pages, Keynote, Numbers | Yes | Yes | Yes |
 | Photo of a page | Yes | Yes; camera not tried | Yes (LOCKED) |
 | Dictation | Yes | Yes, 6 languages; real microphone not tried | Yes (LOCKED) |
@@ -112,6 +112,9 @@ US App Store pages, read 1 Jan 2027. Where an app lists several prices for one p
 
 ## Log
 
+- 1 Jan 2027: writing size (small, medium, large) under Ink, for every page. A file that would fill more than two sheets is written small by itself, with a note and "Make larger"; a size somebody chose is kept. The one-page Pages sample: 3 sheets instead of 7. In the reading test, small writing had at most 6 more unclear words of 342 than large (Wide: 7 instead of 1), and in some hands fewer. Seen working on the iPhone 18 Pro simulator. Drawing: Notes/drawings/long-files-smaller-writing.png.
+- 1 Jan 2027: the app reads old Excel and PowerPoint files (.xls, .ppt; OldOfficeFiles.swift, written by us, no new libraries). Tested on the Mac and the iPhone 18 Pro simulator, only with files our own script made (Excel 97 and 95, locked ones, a web page named .xls) and 160 damaged ones. Not tested: a file saved by a real old Excel or PowerPoint. Excel 4 and older cannot be read.
+- 1 Jan 2027: when only the last one to three lines would go to a new sheet, the page moves a little closer together (up to 12%; on ruled paper only the foot is used) and they stay, if they fit. This happens when typing is done, not while typing.
 - 1 Jan 2027: the app reads Pages, Numbers and Keynote files (WorkFiles.swift, written by us, no new libraries). Tested on the Mac and the iPhone 18 Pro simulator with three real files from Apache Tika (2013, 2013 and 2018; not in the repository), six made from them, and 240 damaged ones. Files from before 2013 are read through the PDF inside them, if there is one. Not tested: a file saved by a current version of Pages, Numbers or Keynote; the newer way of writing table cells was checked only with a file we made ourselves.
 - 1 Jan 2027: 11 inks and any colour, colour for a word, three letter sizes, six page sizes and page breaks are in the app (drawing approved by the user). Checked on the Mac and on the iPhone 18 Pro simulator; letters saved by the version before open unchanged, now split into sheets. An envelope takes only a few lines, as it is meant for a name and address. Not checked: a real iPhone, a real printer, iPad.
 - 1 Jan 2027: the app also reads old Word files, Excel (.xlsx), OpenDocument, EPUB, web pages, CSV and Markdown (FileReaders.swift, written by us, no new libraries). 17 test files gave the same result on the Mac and on the iPhone simulator; 40 damaged Word files did no harm. Not yet: Pages, Keynote, Numbers, old Excel and PowerPoint (.xls, .ppt). The old Word test files were written by macOS, not by Word itself.

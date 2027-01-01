@@ -85,3 +85,22 @@ private let long = Array(repeating: "We saw the lake, the old mill and the littl
     let styles = try JSONDecoder().decode([LineStyle].self, from: old)
     #expect(styles == [LineStyle(isTitle: true, alignment: .middle)])
 }
+
+@Test func aNameDoesNotGetASheetOfItsOwn() throws {
+    let hand = try easy()
+    var tight = style(1294)
+    tight.tightFootroom = 87
+    var saved = 0
+    for count in 6...30 {
+        let text = "Dear Margaret,\n" + Array(repeating: "Hello there.", count: count).joined(separator: "\n") + "\n\nWith love,\nSam"
+        let plain = Composer(style: style(1294)).compose(text, in: hand), close = Composer(style: tight).compose(text, in: hand)
+        #expect(close.sheets.count <= plain.sheets.count && close.words == plain.words && close.baselines.count == plain.baselines.count)
+        if close.sheets.count == plain.sheets.count { #expect(close.baselines == plain.baselines); continue }
+        saved += 1
+        #expect(close.strokes.allSatisfy { $0.points.allSatisfy { point in close.sheets.contains { point.y > $0.top && point.y < $0.top + $0.height - 40 } } })
+        for (one, next) in zip(close.baselines, close.baselines.dropFirst()) { #expect(next - one > 0.6 * 0.87 * 3.6 * 26) }
+    }
+    #expect(saved >= 2)
+    // A page somebody asked for stays.
+    #expect(Composer(style: tight).compose([.text("One\nTwo", styles: [.plain, LineStyle(startsPage: true)])], in: hand).sheets.count == 2)
+}
