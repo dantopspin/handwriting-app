@@ -17,7 +17,7 @@ nonisolated struct PageExport: Sendable {
     var isMarked = true
 
     /// The name of the app is not decided. This is the only place to change it.
-    static let mark = String(localized: "Written with Letters")
+    static let mark = String(localized: "Written with Penery")
 
     struct Files: Sendable {
         var images: [URL]

@@ -82,7 +82,7 @@ struct KeyboardWatch: ViewModifier {
     }
 }
 
-/// Hand, ink and paper, always open beside or under the page of an iPad, with what there is to say about the page.
+/// Hand, ink, paper and adjust, always open beside or under the page of an iPad, with what there is to say about the page.
 struct LookPanel<Message: View>: View {
     let room: Room
     let letter: Letter

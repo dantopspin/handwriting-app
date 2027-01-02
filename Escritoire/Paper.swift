@@ -55,7 +55,7 @@ nonisolated struct Paper: Decodable, Identifiable, Hashable, Sendable {
     private static let byGroup = Dictionary(grouping: all, by: \.group)
     static let blank = Paper(id: "white", name: "White", group: .plain, top: "FFFFFF", bottom: "FAFAF9", ruling: nil, border: nil, pattern: nil)
 
-    static func named(_ id: String) -> Paper? { byID[id] ?? (id.isEmpty ? nil : OwnPapers.all.first { $0.id == id }) }
+    static func named(_ id: String) -> Paper? { byID[id] ?? (id.isEmpty ? nil : OwnPapers.shared.named(id)) }
 
     /// The same sheet with nothing printed on it.
     /// The colours of the bare sheet, from its top to its foot.
@@ -80,8 +80,9 @@ nonisolated struct Paper: Decodable, Identifiable, Hashable, Sendable {
     private static let borderInset = 64.0
 
     /// The writing has one size on each paper, whatever is written. So no word moves while another is typed.
-    func style(neatness: Double, size: PageSize = .usual, writing: WritingSize = .large) -> PageStyle {
-        var style = PageStyle(margin: 96, largestXHeight: 26, smallestXHeight: 26, lineHeight: 3.6, minimumHeight: 1180, emptyLine: 0.75, neatness: neatness)
+    func style(_ fit: Fit = Fit(), size: PageSize = .usual) -> PageStyle {
+        var style = PageStyle(margin: 96, largestXHeight: 26, smallestXHeight: 26, lineHeight: 3.6, minimumHeight: 1180, emptyLine: 0.75, neatness: fit.neatness)
+        style.slant = fit.slant
         if let ruling {
             style.lineHeight = ruling == .wide ? 4.4 : 3.4
             // Everything keeps to the printed lines.
@@ -110,13 +111,23 @@ nonisolated struct Paper: Decodable, Identifiable, Hashable, Sendable {
             (style.largestXHeight, style.smallestXHeight) = (24, 24)
         case .all, nil: break
         }
+        let usual = style.left
+        switch fit.margins {
+        case .less: style.margin = max(style.margin * 0.62, pattern?.place == .rows ? 0 : edge + 36)
+        case .normal: break
+        case .more: style.margin += 72
+        }
+        // A printed margin is the margin on its side.
+        if style.indent > 0 { style.indent = usual - style.margin }
+        // Printed lines stay where they are.
+        if ruling == nil { style.lineHeight *= [.less: 0.89, .normal: 1, .more: 1.3][fit.lines] ?? 1 }
         if size == .envelope {
             // It is wide and low: a name and an address have to fit.
             style.largestXHeight *= 0.78
             style.smallestXHeight *= 0.78
         }
-        style.largestXHeight *= writing.factor
-        style.smallestXHeight *= writing.factor
+        style.largestXHeight *= fit.writing.factor
+        style.smallestXHeight *= fit.writing.factor
         let close = PageSize.closeness(height: size.height)
         style.headroom *= close
         style.sheetHeight = size.height
@@ -203,7 +214,7 @@ nonisolated struct Paper: Decodable, Identifiable, Hashable, Sendable {
     func draw(in context: CGContext, height: Double, thinnest: Double = 0) {
         let area = CGRect(x: 0, y: 0, width: 1000, height: height)
         shade(area, in: context)
-        if let photo, let image = OwnPapers.picture(photo) { draw(image, in: context, area: area) }
+        if let photo, let image = OwnPapers.shared.picture(photo) { draw(image, in: context, area: area) }
         if let pattern { draw(pattern, in: context, area: area) }
         if let border { draw(border, in: context, area: area, thinnest: thinnest) }
     }

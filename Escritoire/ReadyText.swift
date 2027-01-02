@@ -100,7 +100,7 @@ struct TextPreview: View {
         .fadesOut(above: occasion.paper)
         .accessibilityHidden(true)
         .task(id: "\(hand.rawValue) \(hands.version(for: hand)) \(text)") {
-            let new = await PageDrawing.make([.text(Hand.penText(text))], hand: await hands.hand(hand), style: occasion.paper.style(neatness: 0.6), seed: id,
+            let new = await PageDrawing.make([.text(Hand.penText(text))], hand: await hands.hand(hand), style: occasion.paper.style(), seed: id,
                                              attempts: [:], nib: occasion.pen.nib)
             if !Task.isCancelled { drawing = new }
         }

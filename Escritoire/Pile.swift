@@ -91,7 +91,7 @@ private struct PileStrip: View {
                 PaperSheet(paper: letter.paper.plain, radius: Brand.Radius.swatch).frame(height: 160)
             }
             .overlay(alignment: .leading) {
-                HandLine(text: letter.firstLine, hand: letter.hand, version: letter.handVersion, pen: letter.pen, ink: letter.ink, alignment: .leading)
+                HandLine(text: letter.firstLine, hand: letter.hand, version: letter.handVersion, pen: letter.pen, slant: letter.fit.slant, ink: letter.ink, alignment: .leading)
                     .frame(height: 34)
                     .padding(.leading, 20)
                     .padding(.trailing, 84)

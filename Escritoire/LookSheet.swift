@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// What a page looks like: the handwriting, the ink and the paper, in one panel under the page.
+/// What a page looks like: the handwriting, the ink, the paper and how the writing sits on it, in one panel under the page.
 enum Look: String, CaseIterable, Identifiable {
-    case hand, ink, paper
+    case hand, ink, paper, adjust
     var id: Self { self }
 
     var name: LocalizedStringKey {
@@ -10,6 +10,7 @@ enum Look: String, CaseIterable, Identifiable {
         case .hand: "Hand"
         case .ink: "Ink"
         case .paper: "Paper"
+        case .adjust: "Adjust"
         }
     }
 }
@@ -29,7 +30,7 @@ struct LookSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    LookPicker(look: $look).frame(width: 228)
+                    LookPicker(look: $look).frame(width: 272)
                 }
                 DoneItem { dismiss() }
             }
@@ -54,7 +55,7 @@ struct LookPicker: View {
     }
 }
 
-/// Everything to choose from for one of the three.
+/// Everything to choose from for one of the four.
 struct LookChoices: View {
     let letter: Letter
     let look: Look
@@ -66,8 +67,9 @@ struct LookChoices: View {
         Group {
             switch look {
             case .hand: HandSheet(letter: letter, choose: chooseHand)
-            case .ink: PenSheet(letter: letter, sheets: sheets)
+            case .ink: PenSheet(letter: letter)
             case .paper: PapersSheet(letter: letter, choose: choosePaper)
+            case .adjust: AdjustSheet(letter: letter, sheets: sheets)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -81,7 +83,7 @@ struct LookTools: View {
 
     var body: some View {
         tool(.hand, letter.hand.name) {
-            HandLine(text: "hello", hand: letter.hand, version: letter.handVersion, ink: letter.ink, color: Brand.Colors.text).frame(width: 46, height: 24)
+            HandLine(text: "hello", hand: letter.hand, version: letter.handVersion, slant: letter.fit.slant, ink: letter.ink, color: Brand.Colors.text).frame(width: 46, height: 24)
         }
         tool(.ink, "\(letter.pen.name), \(letter.ink.name)") {
             Circle().fill(letter.ink.color).frame(width: 22, height: 22).overlay { Circle().strokeBorder(Brand.Colors.surface, lineWidth: 1) }

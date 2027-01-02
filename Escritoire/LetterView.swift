@@ -68,7 +68,7 @@ struct LetterView: View {
     }
 
     private enum Note: Equatable {
-        case correct, unchecked
+        case correct, unchecked, anotherHand
         case hardToRead([String])
         case leftOut([Character])
     }
@@ -167,8 +167,7 @@ struct LetterView: View {
         .onChange(of: letter.ink) { remember(); save() }
         .onChange(of: letter.pen) { remember(); save(); redraw() }
         .onChange(of: letter.size) { if remember() { save(); redraw(thenCheck: true) } }
-        .onChange(of: letter.writing) { sheetsBefore = nil; if remember() { save(); redraw(thenCheck: true) } }
-        .onChange(of: letter.neatness) { if remember() { save(); redraw(thenCheck: true) } }
+        .onChange(of: letter.fit) { sheetsBefore = nil; if remember() { save(); redraw(thenCheck: true) } }
         .onChange(of: scenePhase) { if scenePhase != .active { save() } }
     }
 
@@ -190,8 +189,11 @@ struct LetterView: View {
 
     private func countSheets() {
         guard letter.writing == .small else { return }
+        var fit = letter.fit
+        fit.writing = .large
+        let large = letter.paper.style(fit, size: letter.size)
         Task {
-            let before = await PageDrawing.sheets(for: letter.blocks, hand: await hands.hand(of: letter), style: letter.style(writing: .large))
+            let before = await PageDrawing.sheets(for: letter.blocks, hand: await hands.hand(of: letter), style: large)
             if !isEditing, letter.writing == .small { sheetsBefore = before }
         }
     }
@@ -265,6 +267,8 @@ struct LetterView: View {
                 case .leftOut(let characters):
                     Label("Left out, because the pen can’t write them: \(characters.prefix(8).map(String.init).joined(separator: " "))",
                           systemImage: "exclamationmark.circle")
+                case .anotherHand:
+                    Label("The handwriting of this letter can’t be found, so another one stands in. Rewrite keeps it that way.", systemImage: "exclamationmark.circle")
                 case .correct, nil:
                     EmptyView()
                 }
@@ -370,7 +374,8 @@ struct LetterView: View {
 
     private func writeAgain() {
         letter.seed += 1
-        letter.take(letter.hand, from: hands)
+        // A handwriting that was deleted stays with the letters written in it.
+        if letter.hand != .mine || hands.isReady || drawing?.isInAnotherHand == true { letter.take(letter.hand, from: hands) }
         remember()
         write()
     }
@@ -464,7 +469,7 @@ struct LetterView: View {
         guard !Task.isCancelled else { return nil }
         (drawing, drawn) = (new, source)
         // Said whenever the page is shown, and not only when it was just written.
-        if !new.page.missing.isEmpty { note = .leftOut(new.page.missing) } else if case .leftOut = note { note = nil }
+        if new.isInAnotherHand { note = .anotherHand } else if !new.page.missing.isEmpty { note = .leftOut(new.page.missing) } else if note == .anotherHand { note = nil } else if case .leftOut = note { note = nil }
         return new
     }
 
@@ -479,7 +484,7 @@ struct LetterView: View {
         guard let before = known, before != now else { return false }
         known = now
         // One pull of the slider is one change.
-        let isPull = now.differsOnlyInNeatness(from: before) || now.differsOnlyInOwnInk(from: before)
+        let isPull = now.differsOnlyOnSlider(from: before) || now.differsOnlyInOwnInk(from: before)
         let isSamePull = isPull && pulled.map { Date.now.timeIntervalSince($0) < 1.5 } == true
         pulled = isPull ? .now : nil
         if !isSamePull { history = history.suffix(49) + [before] }
@@ -583,7 +588,7 @@ struct LetterView: View {
         if !Task.isCancelled { started = nil }
     }
 
-    /// Draws the page as it was saved. After a change of neatness it is checked again quietly.
+    /// Draws the page as it was saved. After a change of how it is written, it is checked again quietly.
     private func redraw(thenCheck: Bool = false) {
         guard !isEditing, letter.hasText else { return }
         job?.cancel()
@@ -604,7 +609,7 @@ struct LetterView: View {
         // The marks go on afterwards: they never move the writing.
         guard await draw() != nil else { return }
         save()
-        guard result.page.missing.isEmpty else { return }
+        guard result.page.missing.isEmpty, drawing?.isInAnotherHand != true else { return }
         if !result.wasChecked {
             note = .unchecked
         } else if result.misread.isEmpty {

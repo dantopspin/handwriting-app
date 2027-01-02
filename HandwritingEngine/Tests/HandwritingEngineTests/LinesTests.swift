@@ -168,3 +168,18 @@ private func easy() throws -> Hand {
     let page = try Composer(style: style).compose(word, in: easy(), seed: 1)
     #expect(page.stops[0]?.count == word.count + 1)
 }
+
+/// Somebody pulls a slider: the letters lean, and no word goes anywhere else.
+@Test func slantOnlyLeansTheLetters() throws {
+    let hand = try easy()
+    let text = "Dear Nina,\n\nThank you for the lovely flowers. They are on the table by the window."
+    var style = PageStyle(largestXHeight: 26, smallestXHeight: 26)
+    let straight = Composer(style: style).compose(text, in: hand, seed: 5)
+    style.slant = 0.2
+    let leaning = Composer(style: style).compose(text, in: hand, seed: 5)
+    #expect(leaning.baselines == straight.baselines && leaning.stops == straight.stops && leaning.lines == straight.lines)
+    for (a, b) in zip(straight.strokes, leaning.strokes) {
+        #expect(a.word == b.word && a.row == b.row && a.points.map(\.y) == b.points.map(\.y))
+        for (p, q) in zip(a.points, b.points) where p.y < straight.baselines[a.row] - 10 { #expect(q.x > p.x) }
+    }
+}

@@ -1,44 +1,88 @@
 import CoreImage
 import HandwritingEngine
 import ImageIO
+import SwiftData
 import Synchronization
 import UIKit
 import UniformTypeIdentifiers
 import Vision
 
 /// Papers somebody photographed. They are kept in the app's own folder and never sent anywhere.
-nonisolated enum OwnPapers {
-    private struct Entry: Codable { var id, name, top, bottom: String }
+nonisolated final class OwnPapers: Sendable {
+    static let shared = OwnPapers()
 
-    private static let folder = URL.applicationSupportDirectory.appending(path: "Papers")
-    private static let list = folder.appending(path: "papers.json")
-    private static let known = Mutex<[Entry]?>(nil)
-    nonisolated(unsafe) private static let pictures: NSCache<NSString, CGImage> = {
+    private struct Entry: Codable {
+        var id, name, top, bottom: String
+        /// Deleted, but letters are still written on it.
+        var isHidden: Bool?
+    }
+
+    private let folder: URL
+    private var list: URL { folder.appending(path: "papers.json") }
+    private let known = Mutex<[Entry]?>(nil)
+    nonisolated(unsafe) private let pictures: NSCache<NSString, CGImage> = {
         let cache = NSCache<NSString, CGImage>()
         cache.countLimit = 3
         return cache
     }()
 
-    /// The newest first.
-    static var all: [Paper] { entries.map { Paper(photo: $0.id, name: $0.name, top: $0.top, bottom: $0.bottom) } }
+    init(folder: URL = .applicationSupportDirectory.appending(path: "Papers")) { self.folder = folder }
 
-    private static var entries: [Entry] {
-        known.withLock { known in
-            if let known { return known }
-            let read = (try? Data(contentsOf: list)).flatMap { try? JSONDecoder().decode([Entry].self, from: $0) } ?? []
-            known = read
-            return read
+    /// Those to choose from, the newest first.
+    var all: [Paper] { entries.filter { $0.isHidden != true }.map(Self.paper) }
+
+    /// Also one that was deleted, for the letters written on it.
+    func named(_ id: String) -> Paper? { entries.first { $0.id == id }.map(Self.paper) }
+
+    private static func paper(_ entry: Entry) -> Paper { Paper(photo: entry.id, name: entry.name, top: entry.top, bottom: entry.bottom) }
+
+    private var entries: [Entry] { known.withLock { (try? read(&$0)) ?? [] } }
+
+    private func read(_ known: inout [Entry]?) throws -> [Entry] {
+        if let known { return known }
+        var saved: [Entry]?
+        if FileManager.default.fileExists(atPath: list.path) {
+            // What is there but can't be read right now is never written over.
+            let data = try Data(contentsOf: list)
+            saved = try? JSONDecoder().decode([Entry].self, from: data)
+            if saved == nil { try FileManager.default.moveItem(at: list, to: folder.appending(path: "papers-damaged-\(Int(Date.now.timeIntervalSince1970)).json")) }
+        }
+        let entries = saved ?? found()
+        if saved == nil, !entries.isEmpty { try? JSONEncoder().encode(entries).write(to: list, options: .atomic) }
+        known = entries
+        return entries
+    }
+
+    /// The papers whose pictures are there, when the list of them is not.
+    private func found() -> [Entry] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.creationDateKey])) ?? []
+        func date(_ file: URL) -> Date { (try? file.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast }
+        var entries: [Entry] = []
+        for file in files.filter({ $0.pathExtension == "jpg" }).sorted(by: { date($0) < date($1) }) {
+            let id = file.deletingPathExtension().lastPathComponent
+            guard let image = picture(id), let colors = Self.colors(of: image) else { continue }
+            entries.insert(Entry(id: id, name: Self.newName(beside: entries), top: colors.top, bottom: colors.bottom), at: 0)
+        }
+        return entries
+    }
+
+    private func change(_ edit: (inout [Entry]) -> Void) throws {
+        try known.withLock { known in
+            var entries = try read(&known)
+            edit(&entries)
+            try JSONEncoder().encode(entries).write(to: list, options: .atomic)
+            known = entries
         }
     }
 
-    private static func save(_ entries: [Entry]) throws {
-        try JSONEncoder().encode(entries).write(to: list, options: .atomic)
-        known.withLock { $0 = entries }
+    private static func newName(beside entries: [Entry]) -> String {
+        let names = Set(entries.map(\.name)), first = String(localized: "My paper")
+        return names.contains(first) ? (2...).lazy.map { "\(first) \($0)" }.first { !names.contains($0) }! : first
     }
 
-    private static func file(_ id: String) -> URL { folder.appending(path: id + ".jpg") }
+    private func file(_ id: String) -> URL { folder.appending(path: id + ".jpg") }
 
-    static func picture(_ id: String) -> CGImage? {
+    func picture(_ id: String) -> CGImage? {
         if let ready = pictures.object(forKey: id as NSString) { return ready }
         guard let source = CGImageSourceCreateWithURL(file(id) as CFURL, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) else { return nil }
@@ -51,12 +95,14 @@ nonisolated enum OwnPapers {
     enum Problem: Error { case unreadable }
 
     /// - Parameter isCut: the camera has already found the sheet in the picture.
-    @concurrent static func add(_ data: Data, isCut: Bool) async throws -> Paper {
-        guard let image = upright(data) else { throw Problem.unreadable }
-        let sheet = isCut ? image : cut(image)
+    @concurrent func add(_ data: Data, isCut: Bool) async throws -> Paper {
+        // Before its picture is there, or a list that is missing would already have it.
+        _ = try known.withLock { try read(&$0) }
+        guard let image = Self.upright(data) else { throw Problem.unreadable }
+        let sheet = isCut ? image : Self.cut(image)
         // A roll or a panorama is no sheet of paper.
         let tall = Double(sheet.height) / Double(sheet.width)
-        guard (0.4...3).contains(tall), let colors = colors(of: sheet) else { throw Problem.unreadable }
+        guard (0.4...3).contains(tall), let colors = Self.colors(of: sheet) else { throw Problem.unreadable }
         let id = "own-" + UUID().uuidString
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let out = NSMutableData()
@@ -64,27 +110,40 @@ nonisolated enum OwnPapers {
         CGImageDestinationAddImage(file, sheet, [kCGImageDestinationLossyCompressionQuality: 0.88] as CFDictionary)
         guard CGImageDestinationFinalize(file) else { throw Problem.unreadable }
         try (out as Data).write(to: self.file(id), options: .atomic)
-        let names = Set(entries.map(\.name)), first = String(localized: "My paper")
-        let name = names.contains(first) ? (2...).lazy.map { "\(first) \($0)" }.first { !names.contains($0) }! : first
-        let new = Entry(id: id, name: name, top: colors.top, bottom: colors.bottom)
-        try save([new] + entries)
-        return Paper(photo: id, name: name, top: new.top, bottom: new.bottom)
+        do {
+            try change { entries in entries.insert(Entry(id: id, name: Self.newName(beside: entries), top: colors.top, bottom: colors.bottom), at: 0) }
+        } catch {
+            try? FileManager.default.removeItem(at: self.file(id))
+            throw error
+        }
+        guard let new = named(id) else { throw Problem.unreadable }
+        return new
     }
 
-    static func rename(_ id: String, to name: String) {
+    func rename(_ id: String, to name: String) {
         let name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
         guard !name.isEmpty else { return }
-        try? save(entries.map { entry in
-            var entry = entry
-            if entry.id == id { entry.name = name }
-            return entry
-        })
+        try? change { entries in for index in entries.indices where entries[index].id == id { entries[index].name = name } }
     }
 
-    static func delete(_ id: String) {
-        guard (try? save(entries.filter { $0.id != id })) != nil else { return }
-        try? FileManager.default.removeItem(at: file(id))
-        pictures.removeObject(forKey: id as NSString)
+    /// It can't be chosen any more. Its picture stays for as long as a letter needs it.
+    func delete(_ id: String) {
+        try? change { entries in for index in entries.indices where entries[index].id == id { entries[index].isHidden = true } }
+    }
+
+    /// Only from the first screen: a letter that is open may still go back to one of these.
+    @MainActor func removeUnused(in context: ModelContext) {
+        guard entries.contains(where: { $0.isHidden == true }), let letters = try? context.fetch(FetchDescriptor<Letter>()) else { return }
+        removeUnused(besides: Set(letters.map(\.paperID)))
+    }
+
+    func removeUnused(besides used: Set<String>) {
+        let unused = Set(entries.filter { $0.isHidden == true && !used.contains($0.id) }.map(\.id))
+        guard !unused.isEmpty, (try? change { $0.removeAll { unused.contains($0.id) } }) != nil else { return }
+        for id in unused {
+            try? FileManager.default.removeItem(at: file(id))
+            pictures.removeObject(forKey: id as NSString)
+        }
     }
 
     // MARK: The picture

@@ -76,18 +76,24 @@ nonisolated struct LetterGrid: Equatable {
 /// The boxes you write in with a finger or Apple Pencil.
 struct InkPad: UIViewRepresentable {
     let text: String
-    @Binding var strokes: [BoxStroke]
+    let strokes: [BoxStroke]
+    /// Boxes with a letter from before. A tap empties one.
+    var closed: Set<Int> = []
+    let add: (BoxStroke) -> Void
+    var open: (Int) -> Void = { _ in }
 
     func makeUIView(context: Context) -> PadView { PadView(text: text) }
 
     func updateUIView(_ view: PadView, context: Context) {
-        view.onStroke = { strokes.append($0) }
+        (view.onStroke, view.onOpen, view.closed) = (add, open, closed)
         view.show(strokes, for: text)
     }
 }
 
 final class PadView: UIView {
     var onStroke: (BoxStroke) -> Void = { _ in }
+    var onOpen: (Int) -> Void = { _ in }
+    var closed: Set<Int> = []
     private var text: String
     private var finished: [BoxStroke] = []
     private var live: BoxStroke?
@@ -166,6 +172,12 @@ final class PadView: UIView {
         let stroke = live
         live = nil
         guard let stroke, !stroke.points.isEmpty else { return }
+        if closed.contains(stroke.box) {
+            onOpen(stroke.box)
+            // Writing right over the old letter replaces it too.
+            let first = stroke.points[0]
+            guard stroke.points.contains(where: { hypot($0.x - first.x, $0.y - first.y) * grid.unit > 10 }) else { return drawLive() }
+        }
         finished.append(stroke)
         drawFinished()
         drawLive()

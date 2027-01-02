@@ -272,3 +272,27 @@ private extension Occasion {
         }
     }
 }
+
+extension View {
+    /// Keeps one whole screen light. `preferredColorScheme` would leave the screen behind it light too, also after this one has closed.
+    func staysLight() -> some View { environment(\.colorScheme, .light).background(LightScreen()) }
+}
+
+private struct LightScreen: UIViewControllerRepresentable {
+    final class Controller: UIViewController {
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            var top = parent
+            while let next = top?.parent { top = next }
+            top?.overrideUserInterfaceStyle = .light
+        }
+    }
+
+    func makeUIViewController(context: Context) -> Controller {
+        let controller = Controller()
+        controller.view.backgroundColor = .clear
+        controller.view.isUserInteractionEnabled = false
+        return controller
+    }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+}

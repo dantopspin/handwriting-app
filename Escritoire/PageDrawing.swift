@@ -19,6 +19,8 @@ nonisolated struct PageDrawing: Sendable, Identifiable {
     /// How long the new marks take to draw.
     let markTime: Double
     let boxes: [Page.WordBox]
+    /// The handwriting of this letter is gone, and another one stands in for it.
+    var isInAnotherHand = false
 
     /// Tells drawn lines apart. A word can be underlined and crossed out.
     private struct LineEnds: Hashable {
@@ -258,7 +260,10 @@ struct HandLine: View {
     let hand: HandChoice
     /// The handwriting of a letter. Without it, the newest one.
     var version: String?
+    /// A handwriting that is not in use yet.
+    var copy: HandCopy?
     var pen = PenKind.fountain
+    var slant = 0.0
     let ink: InkColor
     /// Instead of the ink's own colour, where there is no paper under it.
     var color: Color?
@@ -280,9 +285,11 @@ struct HandLine: View {
         .opacity(isPlain ? 0 : 1)
         .overlay { if isPlain { Text(text).font(.title.weight(.semibold)).foregroundStyle(color ?? ink.color).lineLimit(2).minimumScaleFactor(0.5) } }
         .accessibilityHidden(true)
-        .task(id: "\(text) \(hand.rawValue) \(version ?? hands.version(for: hand))") {
-            let style = PageStyle(width: 4000, margin: 20, largestXHeight: 30, minimumHeight: 10, neatness: 0.8)
-            drawing = await PageDrawing.make([.text(text)], hand: await hands.hand(hand, version: version), style: style, seed: 1, attempts: [:], nib: pen.nib)
+        .task(id: "\(text) \(hand.rawValue) \(version ?? hands.version(for: hand)) \(slant)") {
+            var style = PageStyle(width: 4000, margin: 20, largestXHeight: 30, minimumHeight: 10, neatness: 0.8)
+            style.slant = slant
+            let hand = if let copy { await hands.hand(of: copy) } else { await hands.hand(hand, version: version) }
+            drawing = await PageDrawing.make([.text(text)], hand: hand, style: style, seed: 1, attempts: [:], nib: pen.nib)
         }
     }
 

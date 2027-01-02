@@ -181,7 +181,7 @@ struct WelcomeView: View {
         if drawings.isEmpty {
             var new: [PageDrawing] = []
             for look in Self.looks {
-                let style = look.paper.style(neatness: 0.6, size: .a4, writing: .large)
+                let style = look.paper.style(size: .a4)
                 new.append(await PageDrawing.make([.text(Self.text)], hand: await hands.hand(look.hand), style: style, seed: 3, attempts: [:], nib: look.pen.nib))
             }
             guard !Task.isCancelled else { return }

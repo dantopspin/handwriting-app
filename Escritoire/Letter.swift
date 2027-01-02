@@ -13,13 +13,17 @@ final class Letter {
     private(set) var handVersion: String = ""
     var pen: PenKind = PenKind.fountain
     var ink: InkColor = InkColor.blueBlack
-    var neatness: Double = 0.6
+    private var neatness: Double = 0.6
     /// Empty for the paper of the occasion.
     var paperID: String = ""
-    /// Empty for the size people use where they live.
+    /// Empty in letters from before every letter kept its own.
     private(set) var sizeName: String = ""
     /// Empty until somebody chooses how large the writing is, or a long file does.
     private(set) var writingName: String = ""
+    /// Empty for normal.
+    private var linesName: String = ""
+    private var marginsName: String = ""
+    private var slant: Double = 0
     var seed: Int = 1
     /// How often each word was rewritten by the spelling check.
     var attempts: [Int: Int] = [:]
@@ -41,6 +45,8 @@ final class Letter {
         self.handVersion = handVersion
         pen = occasion.pen
         ink = occasion.ink
+        // What is usual changes when somebody moves to another country, and a letter must not.
+        sizeName = PageSize.usual.rawValue
     }
 
     /// Takes a handwriting as it is now.
@@ -91,7 +97,7 @@ final class Letter {
     /// Everything that can be changed on a written page, to go back to it later.
     struct Version: Equatable {
         fileprivate(set) var text: String, partData: Data, markData: Data
-        fileprivate(set) var hand: HandChoice, handVersion: String, pen: PenKind, ink: InkColor, neatness: Double, paperID: String, sizeName: String, writingName: String, seed: Int
+        fileprivate(set) var hand: HandChoice, handVersion: String, pen: PenKind, ink: InkColor, paperID: String, sizeName: String, writingName: String, fit: Fit, seed: Int
         var attempts: [Int: Int]
 
         /// The same page, except for its marks and the words that were written again.
@@ -112,23 +118,25 @@ final class Letter {
                 : ink.isOwn && markData == other.markData
         }
 
-        func differsOnlyInNeatness(from other: Version) -> Bool {
+        /// Somebody is pulling the slider for neatness or the one for slant.
+        func differsOnlyOnSlider(from other: Version) -> Bool {
             var copy = self
-            (copy.neatness, copy.attempts) = (other.neatness, other.attempts)
-            return copy == other && neatness != other.neatness
+            (copy.fit.neatness, copy.fit.slant, copy.attempts) = (other.fit.neatness, other.fit.slant, other.attempts)
+            return copy == other && (fit.neatness == other.fit.neatness) != (fit.slant == other.fit.slant)
         }
     }
 
     var version: Version {
         get {
-            Version(text: text, partData: partData, markData: markData, hand: hand, handVersion: handVersion, pen: pen, ink: ink, neatness: neatness, paperID: paperID, sizeName: sizeName,
-                    writingName: writingName, seed: seed, attempts: attempts)
+            Version(text: text, partData: partData, markData: markData, hand: hand, handVersion: handVersion, pen: pen, ink: ink, paperID: paperID, sizeName: sizeName,
+                    writingName: writingName, fit: fit, seed: seed, attempts: attempts)
         }
         set {
             (text, partData, markData) = (newValue.text, newValue.partData, newValue.markData)
             (hand, handVersion) = (newValue.hand, newValue.handVersion)
-            (pen, ink, neatness) = (newValue.pen, newValue.ink, newValue.neatness)
+            (pen, ink) = (newValue.pen, newValue.ink)
             (paperID, sizeName, writingName) = (newValue.paperID, newValue.sizeName, newValue.writingName)
+            fit = newValue.fit
             (seed, attempts) = (newValue.seed, newValue.attempts)
         }
     }
@@ -146,20 +154,39 @@ final class Letter {
     @MainActor func drawing(with hands: HandStore, after old: Page? = nil) async -> PageDrawing {
         // Everything is read before the first wait, so that a change in between never gives half a page of each.
         let (blocks, style, marks, seed, attempts, nib) = (blocks, style, marks, seed, attempts, pen.nib)
-        return await PageDrawing.make(blocks, hand: await hands.hand(of: self), style: style, marks: marks, seed: seed, attempts: attempts, nib: nib, after: old)
+        let isLost = await hands.isLost(self)
+        var drawing = await PageDrawing.make(blocks, hand: await hands.hand(of: self), style: style, marks: marks, seed: seed, attempts: attempts, nib: nib, after: old)
+        drawing.isInAnotherHand = isLost
+        return drawing
     }
 
     var paper: Paper { Paper.named(paperID) ?? occasion.paper }
     var size: PageSize {
         get { PageSize(rawValue: sizeName) ?? .usual }
-        set { sizeName = newValue == .usual ? "" : newValue.rawValue }
+        set { sizeName = newValue.rawValue }
+    }
+    /// Letters from before every letter kept its size stay the way they look now.
+    static func keepSizes(in context: ModelContext) {
+        guard let letters = try? context.fetch(FetchDescriptor<Letter>(predicate: #Predicate { $0.sizeName == "" })), !letters.isEmpty else { return }
+        for letter in letters { letter.size = .usual }
+        // If this fails, they are kept the next time.
+        try? context.save()
     }
     var writing: WritingSize {
         get { WritingSize(rawValue: writingName) ?? .large }
-        set { writingName = newValue.rawValue }
+        // A size that was never chosen stays so: a long file may still choose it.
+        set { if newValue != writing { writingName = newValue.rawValue } }
     }
-    var style: PageStyle { style(writing: writing) }
-    func style(writing: WritingSize) -> PageStyle { paper.style(neatness: neatness, size: size, writing: writing) }
+    /// How the writing sits on the page.
+    var fit: Fit {
+        get { Fit(writing: writing, lines: Spread(rawValue: linesName) ?? .normal, margins: Spread(rawValue: marginsName) ?? .normal, slant: slant, neatness: neatness) }
+        set {
+            writing = newValue.writing
+            (linesName, marginsName) = (newValue.lines.rawValue, newValue.margins.rawValue)
+            (slant, neatness) = (newValue.slant, newValue.neatness)
+        }
+    }
+    var style: PageStyle { paper.style(fit, size: size) }
 }
 
 /// What a page is for. It only chooses the starting paper, pen and ink.

@@ -38,7 +38,7 @@ struct PagesView: View {
             if !letters.isEmpty { hasBegun = true }
         }
         .alert("Your handwriting couldn’t be read", isPresented: $hands.wasUnreadable) {} message: {
-            Text("The old file is still kept on this device. Until you write your letters again, a built-in handwriting is used.")
+            Text("The old file is still kept on this device. Until you write your letters again or bring back a copy, a built-in handwriting is used.")
         }
     }
 
@@ -88,7 +88,12 @@ struct PagesView: View {
             .fullScreenCover(isPresented: $isWritingHand) { YourHandView { defaultHand = HandChoice.mine.rawValue } }
             // Above the buttons at the foot, and away from the keyboard of the first letter.
             .deletes($deleting, undoAt: letters.isEmpty && !isWide ? .top : .bottom, inset: isSearching ? Brand.Space.inset : isWide ? Brand.Space.group + Brand.Size.button + Brand.Space.item : letters.isEmpty ? 0 : 74)
-            .task { Letter.removeOld(in: context) }
+            .task {
+                Letter.removeOld(in: context)
+                Letter.keepSizes(in: context)
+                OwnPapers.shared.removeUnused(in: context)
+                await hands.removeDeleted(in: context)
+            }
         }
     }
 
@@ -105,7 +110,10 @@ struct PagesView: View {
         return Letter(occasion: occasion, hand: hand, handVersion: hands.version(for: hand), text: text)
     }
 
-    private func hand(for occasion: Occasion) -> HandChoice { HandChoice(rawValue: defaultHand) ?? occasion.hand }
+    private func hand(for occasion: Occasion) -> HandChoice {
+        let chosen = HandChoice(rawValue: defaultHand)
+        return chosen == .mine && !hands.isReady ? occasion.hand : chosen ?? occasion.hand
+    }
 
     // MARK: On the desk
 

@@ -71,6 +71,26 @@ nonisolated enum WritingSize: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// Between lines, or beside them.
+nonisolated enum Spread: String, CaseIterable, Identifiable, Sendable {
+    case less, normal, more
+
+    var id: Self { self }
+}
+
+/// How the writing sits on the page. As it is here, the paper decides.
+nonisolated struct Fit: Equatable, Sendable {
+    /// Farther than this, some handwritings become hard to read.
+    static let mostSlant = 0.25
+
+    var writing = WritingSize.large
+    var lines = Spread.normal
+    var margins = Spread.normal
+    /// More than 0 leans to the right, and 0 is how the handwriting is.
+    var slant = 0.0
+    var neatness = 0.6
+}
+
 /// The sizes beside each other, drawn to scale.
 struct PageSizes: View {
     let chosen: PageSize

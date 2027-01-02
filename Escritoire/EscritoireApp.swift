@@ -10,6 +10,7 @@ struct EscritoireApp: App {
     init() {
         // Left behind if the app was closed while sharing.
         PageExport.removeOldFiles()
+        HandCopy.removeOldFiles()
     }
 
     var body: some Scene {

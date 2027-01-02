@@ -91,7 +91,7 @@ Penhand comes from its App Store text of 2.6.1 (a), website (w), Google Play tex
 | App's own language | 76 (a), 78 (w) | English | not decided |
 | Works offline, no account, no ads | Yes | Yes; only some dictation needs Apple's servers | Yes |
 | Usage counting | Yes, without your text | None | None |
-| Sync between devices | Your handwriting only, over iCloud | No | not decided |
+| Sync between devices | Your handwriting only, over iCloud | No. A copy of your handwriting in a file, by hand | not decided |
 | Search your pages | not checked | Built | Yes |
 | Deleted letters can be brought back | not checked | Built: Undo, then 30 days in "Recently deleted" | Yes |
 | Free version | Writing. Saving and sharing need Pro; Android text names some free limits (g) | Writing, film and picture with a small mark | Yes, with mark (LOCKED) |

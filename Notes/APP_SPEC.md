@@ -56,7 +56,7 @@ pictures and iPad are in: see SCOPE_V1.md.) English and Latin-alphabet languages
   works. One brand tint as AccentColor: #1B55C4 light, #8FB4FF dark.
 - Components: standard SwiftUI, unmodified. System bars and buttons look like Liquid Glass on
   iOS 26 and later, and classic on iOS 18; never draw our own glass.
-- Brand lives in the icon (ivory nib on navy), the tint and the paper. Occasion colours appear
+- Brand lives in the icon (an open envelope with a pen, blue and cream), the tint and the paper. Occasion colours appear
   on the paper only, never on the controls.
 - Occasion sets: Thank you, Love, Wedding, Condolence, Study, Everyday. Every part can be changed.
 - Boards, Heritage page: https://claude.ai/artifact/SbtHidLA4x7mi494wvjXAR
@@ -74,9 +74,8 @@ pictures and iPad are in: see SCOPE_V1.md.) English and Latin-alphabet languages
 ## Still to choose
 Do not use Ralph Lauren's name, polo player, crest or patterns copied from it.
 Cursive matters more in this direction: decide after the penStroke test.
-Name: NOT DECIDED (user, 31 Dec 2026). "Escritoire" is only the internal folder name; the Home Screen says "Letters (test)". Earlier idea: Escritoire (no US App Store matches on 31 Dec 2026). Dearly, Blot and Marginal
-are all used by existing apps.
-Final name still needs an App Store and trademark check. Then the bundle ID.
+Name: Penery (user, 2 Jan 2027). "Escritoire" is only the internal folder name.
+It still needs a trademark check and reserving in App Store Connect. Then the bundle ID.
 Order: penStroke page test -> engine -> app screens -> TestFlight -> App Store.
 
 ## Built 31 Dec 2026: the new app (unnamed), in HandTest/Escritoire
@@ -87,5 +86,5 @@ Order: penStroke page test -> engine -> app screens -> TestFlight -> App Store.
   written yet come from the Upright hand.
 - Built: save to Photos, share as image or PDF, print, copy, ink only (clear PNG). Long letters are cut between
   lines into several sheets. The free version's mark is at the foot of each sheet.
-- Not built yet: first-run introduction, app icon. Pro is built; buying is not tested yet.
+- Not built yet: first-run introduction. Pro is built; buying is not tested yet.
 - Not supported yet: Russian and other non-Latin letters, joined-up writing.

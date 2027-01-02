@@ -9,7 +9,7 @@ struct PapersSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @Environment(\.isWidePanel) private var isWide
-    @State private var own = OwnPapers.all
+    @State private var own = OwnPapers.shared.all
     @State private var isAsking = false
     @State private var isScanning = false
     @State private var isPicking = false
@@ -80,12 +80,12 @@ struct PapersSheet: View {
         .alert("This photo can’t be used", isPresented: $couldNotAdd) { Button("OK") {} } message: { Text("Choose a photo of one whole sheet of paper.") }
         .alert("Name of this paper", isPresented: Binding { renamed != nil } set: { if !$0 { renamed = nil } }, presenting: renamed) { paper in
             TextField("Name", text: $newName)
-            Button("Save") { OwnPapers.rename(paper.id, to: newName); own = OwnPapers.all }
+            Button("Save") { OwnPapers.shared.rename(paper.id, to: newName); own = OwnPapers.shared.all }
             Button("Cancel", role: .cancel) {}
         }
         .confirmationDialog("Delete this paper?", isPresented: Binding { deleted != nil } set: { if !$0 { deleted = nil } }, titleVisibility: .visible, presenting: deleted) { paper in
             Button("Delete", role: .destructive) { delete(paper) }
-        } message: { _ in Text("Pages written on it go back to the usual paper.") }
+        } message: { _ in Text("Letters written on it keep it.") }
     }
 
     // MARK: Your own papers
@@ -99,17 +99,16 @@ struct PapersSheet: View {
             defer { isAdding = false }
             do {
                 guard let data = try await load() else { throw OwnPapers.Problem.unreadable }
-                let new = try await OwnPapers.add(data, isCut: isCut)
-                own = OwnPapers.all
+                let new = try await OwnPapers.shared.add(data, isCut: isCut)
+                own = OwnPapers.shared.all
                 choose(new)
             } catch { couldNotAdd = true }
         }
     }
 
     private func delete(_ paper: Paper) {
-        if letter.paper == paper { choose(letter.occasion.paper) }
-        OwnPapers.delete(paper.id)
-        own = OwnPapers.all
+        OwnPapers.shared.delete(paper.id)
+        own = OwnPapers.shared.all
     }
 
     private var photoTile: some View {

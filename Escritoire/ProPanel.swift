@@ -311,6 +311,7 @@ struct PrivacyView: View {
             Section { Text("Your letters, names and handwriting are stored in this app on your device. We can’t see them. Nothing is counted or tracked.") }
             Section("When something leaves the app") {
                 Text("When you send, save or print a letter yourself.")
+                Text("When you save a copy of your handwriting. You choose where.")
                 Text("When you dictate in a language your device can’t understand by itself. Apple then turns the speech into text.")
                 Text("When you buy Pro. Apple takes the payment; we never see your card.")
                 Text("When your device makes a backup, if you have turned that on.")

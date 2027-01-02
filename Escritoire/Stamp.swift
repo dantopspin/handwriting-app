@@ -103,7 +103,7 @@ struct EnvelopeFront: View {
             .fill(Material3D.gradient(Color(hex: 0xFBF7EC), Color(hex: 0xEFE6D2)))
             .overlay { Material3D.grain.resizable(resizingMode: .tile).clipShape(.rect(cornerRadius: 6)) }
             .overlay(alignment: .bottomLeading) {
-                HandLine(text: Hand.penText(name), hand: letter.hand, version: letter.handVersion, pen: letter.pen, ink: letter.ink, neverSkips: true)
+                HandLine(text: Hand.penText(name), hand: letter.hand, version: letter.handVersion, pen: letter.pen, slant: letter.fit.slant, ink: letter.ink, neverSkips: true)
                     .frame(width: width * 0.62, height: width * 0.16)
                     .padding(.leading, width * 0.13)
                     .padding(.bottom, width * 0.14)

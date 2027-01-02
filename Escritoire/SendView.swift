@@ -17,8 +17,8 @@ struct SendView: View {
     @AppStorage(PenSound.key) private var isHeard = true
     @State private var kind = Kind.film
     @State private var inkOnly = false
-    @State private var film: URL?
-    @State private var files: PageExport.Files?
+    @State private var madeFilm: Made<URL>?
+    @State private var madeFiles: Made<PageExport.Files>?
     /// The letter starts above its envelope, lies in it, and disappears in it when it is sent.
     @State private var place = Place.above
     @State private var writingSince: Date?
@@ -31,12 +31,6 @@ struct SendView: View {
     /// The envelope has been turned over and shows the name and the stamp.
     @State private var isFront = false
     @State private var hasJustPaid = false
-    /// Whether the files that are ready carry the mark of the free version.
-    @State private var areMarked: Bool?
-    /// The drawing that the files were made from.
-    @State private var made: UUID?
-    /// Whether the film that is ready has the sound of the pen.
-    @State private var isFilmHeard: Bool?
 
     enum Kind: CaseIterable, Identifiable {
         case film, picture, print
@@ -105,7 +99,7 @@ struct SendView: View {
     var body: some View {
         VStack(spacing: Brand.Space.inset) {
             bar
-            HandLine(text: Hand.penText(address), hand: letter.hand, version: letter.handVersion, pen: letter.pen, ink: letter.ink, color: .white, neverSkips: true)
+            HandLine(text: Hand.penText(address), hand: letter.hand, version: letter.handVersion, pen: letter.pen, slant: letter.fit.slant, ink: letter.ink, color: .white, neverSkips: true)
                 .frame(height: 52)
                 .padding(.horizontal, Brand.Space.group)
                 .accessibilityHidden(false)
@@ -131,8 +125,8 @@ struct SendView: View {
                 .offset(y: isMakingRoom ? Brand.Space.section - area.frame(in: .named("send")).minY - (area.size.height - Envelope.height(width: width)) / 2 : 0)
             }
             .padding(.horizontal, Brand.Space.section)
-            if !drawing.page.missing.isEmpty, !hasJustPaid, !isMakingRoom {
-                Label("Left out: \(drawing.page.missing.prefix(8).map(String.init).joined(separator: " "))", systemImage: "exclamationmark.circle")
+            if drawing.isInAnotherHand || !drawing.page.missing.isEmpty, !hasJustPaid, !isMakingRoom {
+                Label(drawing.isInAnotherHand ? "Not in its own handwriting" : "Left out: \(drawing.page.missing.prefix(8).map(String.init).joined(separator: " "))", systemImage: "exclamationmark.circle")
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.white)
                     .padding(.horizontal, Brand.Space.inset)
@@ -164,7 +158,7 @@ struct SendView: View {
         }
         .sheet(item: $offer) { reason in ProPanel(reason: reason, name: name) { paid(for: reason) }.environment(pro) }
         .animation(reduceMotion ? nil : Brand.Motion.travel, value: isMakingRoom)
-        .task(id: Need(drawing: drawing.id, kind: kind, inkOnly: inkOnly, isMarked: !pro.isPro, isHeard: isHeard)) { await make() }
+        .task(id: Job(kind: kind, need: need)) { await make() }
         .onChange(of: kind) {
             message = nil
             turnBack()
@@ -192,12 +186,12 @@ struct SendView: View {
                 if kind == .film {
                     Toggle(isOn: $isHeard) { Label("Pen sound", systemImage: "speaker.wave.2") }
                 } else {
-                    Button("Copy picture", systemImage: "doc.on.doc", action: copy).disabled(files == nil)
+                    Button("Copy picture", systemImage: "doc.on.doc", action: copy).disabled(!isReady)
                     Button { if !pro.isPro { offer = .pdf } else if let files { shared = Shared(urls: [files.pdf]) } } label: {
                         Label("Send as PDF", systemImage: "doc")
                         if !pro.isPro { Text("With Pro") }
                     }
-                    .disabled(pro.isPro && files == nil)
+                    .disabled(pro.isPro && !isReady)
                 }
                 if kind == .picture {
                     Toggle(isOn: Binding { inkOnly } set: { if pro.isPro { inkOnly = $0 } else { offer = .ink } }) {
@@ -257,7 +251,7 @@ struct SendView: View {
             PageInk(drawing: drawing, ink: letter.ink, paper: letter.paper, time: writingSince.map { timeline.date.timeIntervalSince($0) * drawing.page.pace })
         }
         .frame(width: width, height: width * size.height / size.width)
-        .background { if inkOnly, kind == .picture { RoundedRectangle(cornerRadius: 2).fill(.white.opacity(0.92)) } else { PaperStack(paper: letter.paper, sheets: drawing.page.papers, scale: width / 1000, radius: 2, hasNumbers: false) } }
+        .background { if isInk { RoundedRectangle(cornerRadius: 2).fill(.white.opacity(0.92)) } else { PaperStack(paper: letter.paper, sheets: drawing.page.papers, scale: width / 1000, radius: 2, hasNumbers: false) } }
     }
 
     /// Shows the pen writing, as the film will.
@@ -361,15 +355,14 @@ struct SendView: View {
         switch kind {
         case .film: if let name { "\(name) will watch the pen write it." } else { "A film of the pen writing it." }
         case .picture:
-            if inkOnly { "Only the ink, on a clear background." }
+            if isInk { "Only the ink, on a clear background." }
             else if let files, files.images.count > 1 { "\(files.images.count) pictures, one for each page." }
             else { "The finished page, ready to look at." }
         case .print: if let files, files.sheets > 1 { "\(files.sheets) sheets of paper." } else { "One sheet of paper, for a real envelope." }
         }
     }
 
-    /// Files with the wrong foot are never sent.
-    private var isReady: Bool { areMarked == !pro.isPro && (kind == .film ? film != nil && isFilmHeard == isHeard : files != nil) }
+    private var isReady: Bool { kind == .film ? film != nil : files != nil }
     private var needsPro: Bool { kind == .print && !pro.isPro }
 
     private var actions: some View {
@@ -406,32 +399,38 @@ struct SendView: View {
 
     // MARK: Files
 
-    private struct Need: Equatable { var drawing: UUID, kind: Kind, inkOnly: Bool, isMarked: Bool, isHeard: Bool }
+    /// All that makes one file different from another.
+    private struct Need: Equatable { var drawing: UUID, isFilm: Bool, isInk: Bool, isMarked: Bool, isHeard: Bool }
+    private struct Made<Value> { let need: Need, value: Value }
+    private struct Job: Equatable { var kind: Kind, need: Need }
+
+    private var filmNeed: Need { Need(drawing: drawing.id, isFilm: true, isInk: false, isMarked: !pro.isPro, isHeard: isHeard) }
+    private var filesNeed: Need { Need(drawing: drawing.id, isFilm: false, isInk: isInk, isMarked: !pro.isPro, isHeard: false) }
+    private var need: Need { kind == .film ? filmNeed : filesNeed }
+
+    // Files made for anything else than what is chosen now do not count, so they are never sent.
+    private var film: URL? { madeFilm?.need == filmNeed ? madeFilm?.value : nil }
+    private var files: PageExport.Files? { madeFiles?.need == filesNeed ? madeFiles?.value : nil }
 
     private func make() async {
-        let wantsFilm = kind == .film, isMarked = !pro.isPro
-        if made != drawing.id { (film, files, made) = (nil, nil, drawing.id) }
-        if areMarked != isMarked { (film, files, areMarked) = (nil, nil, isMarked) }
-        let isHeard = isHeard
-        if isFilmHeard != isHeard { (film, isFilmHeard) = (nil, isHeard) }
-        guard wantsFilm ? film == nil : files == nil || files?.images.first?.pathExtension != (isInk ? "png" : "jpg") else { return }
-        if !wantsFilm { files = nil }
-        let export = PageExport(drawing: drawing, ink: letter.ink, paper: letter.paper, inkOnly: !wantsFilm && isInk, isMarked: isMarked)
+        let need = need
+        guard !isReady else { return }
+        let export = PageExport(drawing: drawing, ink: letter.ink, paper: letter.paper, inkOnly: need.isInk, isMarked: need.isMarked)
         do {
-            if wantsFilm {
-                let new = try await export.film(named: fileName, isHeard: isHeard)
-                if !Task.isCancelled { film = new }
+            if need.isFilm {
+                let new = try await export.film(named: fileName, isHeard: need.isHeard)
+                if !Task.isCancelled { madeFilm = Made(need: need, value: new) }
             } else {
                 let new = try await export.write(named: fileName)
-                if !Task.isCancelled { files = new }
+                if !Task.isCancelled { madeFiles = Made(need: need, value: new) }
             }
         } catch is CancellationError {
         } catch {
-            if !Task.isCancelled { problem = wantsFilm ? .film : .making }
+            if !Task.isCancelled { problem = need.isFilm ? .film : .making }
         }
     }
 
-    private var isInk: Bool { inkOnly && kind == .picture }
+    private var isInk: Bool { inkOnly && pro.isPro && kind == .picture }
     private var fileName: String { PageExport.fileName(letter.title) }
 
     private func save() {

@@ -93,4 +93,18 @@ import XCTest
         tap("Send")
         XCTAssert(app.staticTexts["Left out: Ж"].waitForExistence(timeout: 10))
     }
+
+    func testAdjusting() {
+        open(); begin()
+        type("Dear \(name()),\nThank you for the flowers."); finish()
+        // An iPad has the panel open beside the page.
+        if !button("Adjust").exists { tap("Paper") }
+        tap("Adjust")
+        XCTAssertFalse(button("Back to normal").exists)
+        tap("Close")
+        XCTAssert(button("Back to normal").waitForExistence(timeout: 5))
+        app.sliders["Slant"].firstMatch.adjust(toNormalizedSliderPosition: 1)
+        tap("Back to normal")
+        XCTAssert(button("Back to normal").waitForNonExistence(timeout: 5))
+    }
 }

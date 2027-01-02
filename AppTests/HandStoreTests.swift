@@ -89,6 +89,32 @@ import Testing
         #expect(hands.saveFailed && hands.written == good && hands.newest == name)
     }
 
+    @Test func aLostHandwritingIsSaid() async throws {
+        let hands = written(), old = letter(hands), source = old.source
+        hands.keep(glyphs("Dear", height: 2), for: "Dear")
+        #expect(await !hands.isLost(old))
+        #expect(await !old.drawing(with: hands).isInAnotherHand)
+        try FileManager.default.removeItem(at: folder.appending(path: "Handwriting/\(old.handVersion).json"))
+        let again = HandStore(folder: folder)
+        #expect(await again.isLost(old))
+        #expect(await old.drawing(with: again).isInAnotherHand)
+        // Looking at it changes nothing. Only "Rewrite" takes the newest.
+        #expect(old.source == source)
+        old.take(.mine, from: again)
+        #expect(await !again.isLost(old))
+    }
+
+    /// The name of a handwriting is there before its file is, when there is no room for the file.
+    @Test func aCopyThatFailedIsMadeLater() async throws {
+        let hands = written(), versions = folder.appending(path: "Handwriting")
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: versions.path)
+        hands.keep(glyphs("Dear", height: 2), for: "Dear")
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: versions.path)
+        let again = HandStore(folder: folder)
+        #expect(again.newest == hands.newest && again.written == hands.written)
+        #expect(FileManager.default.fileExists(atPath: versions.appending(path: again.newest + ".json").path))
+    }
+
     @Test func undoAndCardsFollowTheHandwriting() {
         let hands = written(), letter = letter(hands), before = letter.version, source = letter.source
         hands.keep(glyphs("Dear", height: 2), for: "Dear")

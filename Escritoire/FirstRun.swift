@@ -1,4 +1,5 @@
 import HandwritingEngine
+import SwiftData
 import SwiftUI
 
 /// From the welcome to a finished letter: a name, what it is for, the pen writes, and the user signs. Nothing else is asked.

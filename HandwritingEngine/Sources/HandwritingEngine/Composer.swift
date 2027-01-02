@@ -86,7 +86,7 @@ public struct PageStyle: Sendable, Equatable {
     public var indent: Double
     /// Room above and below the writing where it is not the same as the margin, for paper with a printed edge.
     public var headroom: Double
-    var left: Double { margin + indent }
+    public var left: Double { margin + indent }
     /// The writing shrinks from the largest to the smallest size so that typed lines stay whole.
     public var largestXHeight: Double
     public var smallestXHeight: Double
@@ -96,6 +96,8 @@ public struct PageStyle: Sendable, Equatable {
     public var emptyLine: Double
     /// 0 is loose, 1 is neat.
     public var neatness: Double
+    /// How far the letters lean, for each unit of height: more than 0 to the right. It never moves a word to another place.
+    public var slant = 0.0
     /// Letters of a word are tied together where the hand allows it.
     public var isJoined: Bool
     /// How tall a sheet is. Without one, the page grows with its text.
@@ -245,6 +247,8 @@ public struct Composer: Sendable {
         if let foot = style.tightFootroom, sheet.sheets.count > 1, sheet.lastRows <= 3 {
             // Printed lines stay where they are. Only the foot can be used there.
             for closer in style.emptyLine == 1 ? [1] : [1, 0.96, 0.92, 0.88] {
+                // Closer than this, the letters of two lines touch.
+                guard closer == 1 || style.lineHeight * closer > 3 else { break }
                 var style = style
                 style.footroom = min(foot, style.footroom)
                 style.lineHeight *= closer
@@ -396,7 +400,7 @@ public struct Composer: Sendable {
                     let first = stroke[0].t
                     let placed = stroke.map { point in
                         let px = x + point.x * scale
-                        return InkPoint(x: px, y: baseline + point.y * scale + (px - style.left) * slope,
+                        return InkPoint(x: px - point.y * scale * style.slant, y: baseline + point.y * scale + (px - style.left) * slope,
                                         t: point.t - first)
                     }
                     let length = min(word.longestStroke, max(0.05, placed.last!.t))

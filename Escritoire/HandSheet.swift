@@ -41,7 +41,7 @@ struct HandSheet: View {
         }
         .sensoryFeedback(.selection, trigger: letter.hand)
         .fullScreenCover(isPresented: $isWritingHand) {
-            YourHandView { choose(.mine) }
+            YourHandView(isInLetter: true) { choose(.mine) }
         }
     }
 

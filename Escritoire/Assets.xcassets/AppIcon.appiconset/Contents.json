@@ -1,0 +1,29 @@
+{
+  "images" : [
+    {
+      "filename" : "Penery-Default.png",
+      "idiom" : "universal",
+      "platform" : "ios",
+      "size" : "1024x1024"
+    },
+    {
+      "appearances" : [
+        {"appearance" : "luminosity", "value" : "dark"}
+      ],
+      "filename" : "Penery-Dark.png",
+      "idiom" : "universal",
+      "platform" : "ios",
+      "size" : "1024x1024"
+    },
+    {
+      "appearances" : [
+        {"appearance" : "luminosity", "value" : "tinted"}
+      ],
+      "filename" : "Penery-Tinted.png",
+      "idiom" : "universal",
+      "platform" : "ios",
+      "size" : "1024x1024"
+    }
+  ],
+  "info" : {"author" : "xcode", "version" : 1}
+}
