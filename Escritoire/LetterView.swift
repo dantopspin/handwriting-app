@@ -250,7 +250,7 @@ struct LetterView: View {
 
     @ViewBuilder private var status: some View {
         Group {
-            if isChecking {
+            if isChecking && !isCheckingBehind {
                 HStack(spacing: 10) {
                     ProgressView()
                     Text("Checking the spelling…")
@@ -463,6 +463,8 @@ struct LetterView: View {
         let source = letter.source, new = await letter.drawing(with: hands, after: old)
         guard !Task.isCancelled else { return nil }
         (drawing, drawn) = (new, source)
+        // Said whenever the page is shown, and not only when it was just written.
+        if !new.page.missing.isEmpty { note = .leftOut(new.page.missing) } else if case .leftOut = note { note = nil }
         return new
     }
 
@@ -588,8 +590,8 @@ struct LetterView: View {
         started = nil
         isChecking = false
         job = Task {
+            if thenCheck { note = nil }
             guard await draw() != nil, thenCheck else { return }
-            note = nil
             try? await Task.sleep(for: .seconds(0.5))
             if !Task.isCancelled { await check() }
         }
@@ -602,9 +604,8 @@ struct LetterView: View {
         // The marks go on afterwards: they never move the writing.
         guard await draw() != nil else { return }
         save()
-        if !result.page.missing.isEmpty {
-            note = .leftOut(result.page.missing)
-        } else if !result.wasChecked {
+        guard result.page.missing.isEmpty else { return }
+        if !result.wasChecked {
             note = .unchecked
         } else if result.misread.isEmpty {
             note = .correct

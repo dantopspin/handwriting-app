@@ -131,6 +131,12 @@ struct SendView: View {
                 .offset(y: isMakingRoom ? Brand.Space.section - area.frame(in: .named("send")).minY - (area.size.height - Envelope.height(width: width)) / 2 : 0)
             }
             .padding(.horizontal, Brand.Space.section)
+            if !drawing.page.missing.isEmpty, !hasJustPaid, !isMakingRoom {
+                Label("Left out: \(drawing.page.missing.prefix(8).map(String.init).joined(separator: " "))", systemImage: "exclamationmark.circle")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, Brand.Space.inset)
+            }
             if hasJustPaid { thanks } else { choices }
             actions
         }

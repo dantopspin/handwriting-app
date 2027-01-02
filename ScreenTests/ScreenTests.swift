@@ -77,4 +77,15 @@ import XCTest
         tap("Close")
         XCTAssert(button("Send").waitForExistence(timeout: 5))
     }
+
+    /// Said again each time the letter is opened, and before it is sent.
+    func testLettersThatAreLeftOut() {
+        open(); begin()
+        let name = name(), note = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Left out'")).firstMatch
+        type("Dear \(name),\nHello Ж."); finish(); goHome()
+        tap(name)
+        XCTAssert(note.waitForExistence(timeout: 10))
+        tap("Send")
+        XCTAssert(app.staticTexts["Left out: Ж"].waitForExistence(timeout: 10))
+    }
 }
