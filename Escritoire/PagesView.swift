@@ -17,6 +17,7 @@ struct PagesView: View {
     @State private var isSearching = false
     @State private var isShowingSettings = false
     @State private var deleting: Letter?
+    @Environment(HandStore.self) private var hands
     /// It keeps its size when a keyboard comes up. Without it the desk would change under a page that is being typed, and its name field would take the cursor.
     @State private var window = Room.window
 
@@ -46,8 +47,8 @@ struct PagesView: View {
                 }
             }
             .sheet(isPresented: $isShowingSettings) { SettingsView() }
-            // Above the two buttons at the foot, and away from the keyboard of the first letter.
-            .deletes($deleting, undoAt: letters.isEmpty && !isWide ? .top : .bottom, inset: isWide || isSearching ? Brand.Space.inset : letters.isEmpty ? 0 : 74)
+            // Above the buttons at the foot, and away from the keyboard of the first letter.
+            .deletes($deleting, undoAt: letters.isEmpty && !isWide ? .top : .bottom, inset: isSearching ? Brand.Space.inset : isWide ? Brand.Space.group + Brand.Size.button + Brand.Space.item : letters.isEmpty ? 0 : 74)
             .task { Letter.removeOld(in: context) }
         }
     }
@@ -197,7 +198,14 @@ struct PagesView: View {
                 .contentShape(.rect)
             }
             .buttonStyle(ToolStyle())
-            .contextMenu { DeleteButton { deleting = letter } }
+            // Only the sheet itself: the pen and the corners reach past the button and would be cut off.
+            .contextMenu { DeleteButton { deleting = letter } } preview: {
+                PaperSheet(paper: letter.paper, radius: 0)
+                    .overlay(alignment: .topLeading) { LetterPreview(letter: letter).padding(1).fadesOut(above: letter.paper) }
+                    .frame(width: 196 * scale, height: 234 * scale)
+                    // What is lifted does not get it from the app.
+                    .environment(hands)
+            }
         } else {
             VStack(spacing: Brand.Space.inset) {
                 LatestPage(paper: Occasion.thankYou.paper, scale: scale) {
