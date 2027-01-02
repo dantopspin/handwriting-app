@@ -8,6 +8,8 @@ enum PageStart: Hashable { case text, photo, file }
 struct PageEditor: View {
     @Bindable var letter: Letter
     let prepare: () -> Void
+    /// Called after every pause in typing.
+    let paused: () -> Void
     /// Told what the page is called after every change.
     let name: (String) -> Void
     /// Given the page when it is in ink already.
@@ -82,7 +84,7 @@ struct PageEditor: View {
     }
 
     init(letter: Letter, drawing: PageDrawing?, start: PageStart, isChoosing: Bool, room: Room = .narrow, hasPanel: Bool = false, changed: @escaping (_ isTyping: Bool, _ isStyling: Bool) -> Void = { _, _ in },
-         marks: @escaping () -> [Mark], prepare: @escaping () -> Void,
+         marks: @escaping () -> [Mark], prepare: @escaping () -> Void, paused: @escaping () -> Void,
          name: @escaping (String) -> Void, openLook: @escaping (Look) -> Void, madeSmaller: @escaping () -> Void,
          finish: @escaping (PageDrawing?) -> Void) {
         self.start = start
@@ -96,6 +98,7 @@ struct PageEditor: View {
         _live = State(initialValue: LiveInk(drawing: drawing))
         self.letter = letter
         self.prepare = prepare
+        self.paused = paused
         self.name = name
         _hasReadyText = State(initialValue: !ReadyText.ranges(in: letter.text).isEmpty)
         self.finish = finish
@@ -161,6 +164,7 @@ struct PageEditor: View {
         }
         .onChange(of: focus) { if focus != nil { formula = nil; cell = nil } else { isStyling = false } }
         .onChange(of: cell) { if cell != nil { formula = nil } }
+        .task(id: parts) { if (try? await Task.sleep(for: .seconds(1))) != nil { paused() } }
         .task(id: parts) {
             await CheckedWriter.warmUp()
             // Waits for a pause in typing, then checks the page before it is asked for. A long one is only checked when it is done.

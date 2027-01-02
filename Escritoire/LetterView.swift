@@ -28,8 +28,8 @@ struct LetterView: View {
     @State private var job: Task<Void, Never>?
     @State private var selection: ClosedRange<Int>?
     @State private var markingSince: Date?
-    /// The words before the text was changed, so that marks can follow them.
-    @State private var wordsBefore: [String] = []
+    /// The words and marks before the text was changed, so that the marks can follow their words.
+    @State private var before: (words: [String], marks: [Mark]) = ([], [])
     @AppStorage("hasMarked") private var hasMarked = false
     @State private var isChoosing = false
     @State private var look = Look.hand
@@ -84,8 +84,8 @@ struct LetterView: View {
                                guard Room.isPossible else { return }
                                withAnimation(Brand.Motion.change) { (isTyping, isStyling) = (typing, styling) }
                            },
-                           marks: { letter.marks.moved(from: wordsBefore, to: words) },
-                           prepare: { prepare() }, name: { typedTitle = $0 }, openLook: open, madeSmaller: { wasMadeSmaller = true },
+                           marks: { movedMarks },
+                           prepare: { prepare() }, paused: save, name: { typedTitle = $0 }, openLook: open, madeSmaller: { wasMadeSmaller = true },
                            finish: finishTyping)
             } else { page }
         }
@@ -163,7 +163,7 @@ struct LetterView: View {
             if isChanging { editText() } else if letter.hasText, letter.modelContext != nil { redraw() } else { isEditing = true }
         }
         .penSound(drawing, since: started)
-        .onDisappear { job?.cancel(); prepared?.result.cancel(); save() }
+        .onDisappear { job?.cancel(); prepared?.result.cancel(); leave() }
         .onChange(of: letter.ink) { remember(); save() }
         .onChange(of: letter.pen) { remember(); save(); redraw() }
         .onChange(of: letter.size) { if remember() { save(); redraw(thenCheck: true) } }
@@ -178,7 +178,7 @@ struct LetterView: View {
         isEditing = false
         drawing = written
         drawn = nil
-        moveMarks()
+        letter.marks = movedMarks
         letter.lastWritten = .now
         if letter.modelContext == nil { context.insert(letter) }
         if firstBlocks != nil { firstBlocks = nil; known = letter.version } else { remember() }
@@ -196,15 +196,22 @@ struct LetterView: View {
         }
     }
 
-    /// SwiftData also saves by itself, but only now and then, and a page closed before that would lose changes.
     private func save() {
-        if isEditing { moveMarks() }
-        // Going back or leaving the app keeps a new letter too, but not a ready text nobody changed.
+        if isEditing { letter.marks = movedMarks }
+        // A new letter is kept while it is still being typed, but not a ready text nobody changed.
         if isEditing, letter.modelContext == nil, letter.hasText, letter.blocks != firstBlocks {
             letter.lastWritten = .now
             context.insert(letter)
         }
-        if letter.modelContext != nil { try? context.save() }
+        if letter.modelContext != nil { context.keep() }
+    }
+
+    private func leave() {
+        // It was kept during a pause, and then everything was taken out again.
+        if isEditing, let firstBlocks, letter.modelContext != nil, !letter.hasText || letter.blocks == firstBlocks {
+            context.delete(letter)
+            context.keep()
+        } else { save() }
     }
 
     // MARK: The written page
@@ -355,7 +362,8 @@ struct LetterView: View {
     private func editText() {
         job?.cancel()
         started = nil
-        wordsBefore = words
+        before = (words, letter.marks)
+        isWaitingToSend = false
         sheetsBefore = nil
         isEditing = true
     }
@@ -381,10 +389,7 @@ struct LetterView: View {
     // MARK: Marks
 
     /// Keeps the marks on their words after typing.
-    private func moveMarks() {
-        letter.marks = letter.marks.moved(from: wordsBefore, to: words)
-        wordsBefore = words
-    }
+    private var movedMarks: [Mark] { before.marks.moved(from: before.words, to: words) }
 
     private var words: [String] { letter.blocks.words }
 
@@ -483,7 +488,6 @@ struct LetterView: View {
         known = before
         pulled = nil
         letter.version = before
-        wordsBefore = words
         // What was said about the page may not be true of this one.
         note = nil
         if onlyMarks, !isChecking {

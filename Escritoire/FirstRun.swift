@@ -326,7 +326,7 @@ private struct FirstPage: View {
         letter.text = name.isEmpty ? words : words + "\n" + name
         letter.lastWritten = .now
         context.insert(letter)
-        try? context.save()
+        context.keep()
         // Not again when somebody only looks at the welcome once more.
         if !hasBegun { (hasBegun, offersHand) = (true, !hands.isReady) }
         withAnimation(motion) { stage = .done }

@@ -17,6 +17,7 @@ extension Letter {
         let old = FetchDescriptor<Letter>(predicate: #Predicate { ($0.deletedOn ?? never) < limit })
         guard let letters = try? context.fetch(old), !letters.isEmpty else { return }
         letters.forEach(context.delete)
+        // If this fails, they go the next time.
         try? context.save()
     }
 }
@@ -52,7 +53,7 @@ private struct Deleting: ViewModifier {
                     letter.deletedOn = .now
                     last = letter
                 }
-                try? context.save()
+                context.keep()
                 AccessibilityNotification.Announcement(String(localized: "Letter deleted")).post()
             }
             .overlay(alignment: Alignment(horizontal: .center, vertical: edge)) {
@@ -78,7 +79,7 @@ private struct Deleting: ViewModifier {
                     letter.deletedOn = nil
                     last = nil
                 }
-                try? context.save()
+                context.keep()
             } label: {
                 Text("Undo").fontWeight(.semibold).foregroundStyle(Color(hex: 0x8FB4FF))
                     .padding(.horizontal, Brand.Space.group)
@@ -144,7 +145,7 @@ struct RecentlyDeletedView: View {
                isPresented: Binding { !leaving.isEmpty } set: { if !$0 { leaving = [] } }, presenting: leaving) { letters in
             Button("Delete", role: .destructive) {
                 withAnimation { letters.forEach(context.delete) }
-                try? context.save()
+                context.keep()
             }
             Button("Cancel", role: .cancel) {}
         } message: { letters in
@@ -155,7 +156,7 @@ struct RecentlyDeletedView: View {
     private func putBack(_ letter: Letter) {
         let isLast = letters.count == 1
         withAnimation { letter.deletedOn = nil }
-        try? context.save()
+        context.keep()
         if isLast { dismiss() }
     }
 

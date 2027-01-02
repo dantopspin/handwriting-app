@@ -184,7 +184,7 @@ private struct CardEditor: View {
 
     var body: some View {
         PageEditor(letter: letter, drawing: nil, start: .text, isChoosing: isChoosing, marks: { letter.marks.moved(from: before?.words ?? [], to: letter.blocks.words) },
-                   prepare: {}, name: { _ in }, openLook: { look = $0; isChoosing = true }, madeSmaller: {}) { _ in close() }
+                   prepare: {}, paused: {}, name: { _ in }, openLook: { look = $0; isChoosing = true }, madeSmaller: {}) { _ in close() }
             .sheet(isPresented: $isChoosing) { LookSheet(letter: letter, look: $look, sheets: nil) { letter.take($0, from: hands) } choosePaper: { letter.paperID = $0.id } }
             .deskBackground()
             .navigationTitle(letter.title)
