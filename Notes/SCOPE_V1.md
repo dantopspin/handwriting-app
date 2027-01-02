@@ -127,6 +127,14 @@ Off by default in the engine (`PageStyle.isJoined`). Not yet tried on the iPhone
 - The recorded strokes are laid along the lines while the page is written, with the sound of the room in the pauses. One switch in Settings and in the "..." menu of a film. Typing is silent on purpose. Code: PenSound.swift
 - The recorded pens were approved by the user (2 Jan 2027). Speed, 2 Jan 2027, after the user tried it on an iPhone 16 Pro Max: 30 seconds for a page felt too slow, so a page takes up to 15 seconds, and short notes are written at about 5 letters a second (`Page.pace` in PageFilm.swift). The sound and the pen had their own rhythms and felt out of step, so now every recorded stroke begins with one on the page and is played about 8% slower (`PenSound.pieces`): off by about 15 ms instead of about 140 in a short note, measured on the Mac. A film of 39 words is 17 seconds and 9 MB. A tap still shows the finished page at once.
 
+**First run and launch screen (user, 2 Jan 2027):**
+- The first screen explains the app with an animation (approved by the user and built, 2 Jan 2027: `WelcomeView`): type, ink, a hand with paper and ink, envelope, about 15 seconds, silent. "Get started" is there from the first moment. It names only what is free (no PDF). With Reduce Motion: four still pictures
+- After it (`FirstRun`): a name, the occasion, the pen writes, sign, done. Eight short letters of our own in `Occasion.firstWords`, because the ready texts often need more than two names. Own handwriting is offered once, after the first letter: a card on iPhone, one line at the top on iPad
+- "Show the welcome again" in Settings is there for testing. Decide before launch whether it stays
+- The page on the signing screen ignores the keyboard on purpose: every change of its height sent the page back to the top
+- Launch screen: only the icon on a background that matches it. Later, once the icon is decided
+- Fixed after the user tried the app on an iPhone 16 Pro Max: a gap at the foot of the Pro panel with larger text, and lists that could be pulled although everything fit
+
 **All pages, search and settings on iPad drawn (approved by the user, 1 Jan 2027):** more-screens-ipad-light/dark.png. Not built yet.
 - All pages: page pictures on the desk, newest first, four across sideways and three upright. No "Today" headings; the date stands under each page. Delete by holding a page
 - Search: the same pictures with the matching line below, the word in FFE066 with black letters, in dark too

@@ -5,6 +5,8 @@ import SwiftUI
 struct NewPage: Hashable {
     let letter: Letter
     var start = PageStart.text
+    /// A letter that is written already, opened to change its words.
+    var isChanging = false
 }
 
 /// What a new letter is for. Every occasion shows its own paper, ink and handwriting.
@@ -23,9 +25,7 @@ struct NewLetterView: View {
                     beginning("Photo", "camera", .photo).accessibilityHint("Reads the words on a page")
                     beginning("File", "doc", .file).accessibilityHint("PDF, Word or PowerPoint")
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Brand.Space.item), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: Brand.Space.inset) {
-                    ForEach(Occasion.allCases) { tile($0) }
-                }
+                OccasionGrid(hand: hand, choose: choose)
             }
             .frame(maxWidth: 640)
             .padding(.horizontal, Brand.Space.inset)
@@ -33,6 +33,7 @@ struct NewLetterView: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(ToolStyle())
+        .scrollBounceBehavior(.basedOnSize)
         .deskBackground()
         .navigationTitle("New letter")
         .navigationBarTitleDisplayMode(.large)
@@ -47,6 +48,21 @@ struct NewLetterView: View {
                 .background(Brand.Colors.surface, in: .capsule)
                 .contentShape(.capsule)
         }
+    }
+
+}
+
+/// Every occasion on its own paper, in its own handwriting.
+struct OccasionGrid: View {
+    let hand: (Occasion) -> HandChoice
+    let choose: (Occasion) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Brand.Space.item), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: Brand.Space.inset) {
+            ForEach(Occasion.allCases) { tile($0) }
+        }
+        .buttonStyle(ToolStyle())
     }
 
     private func tile(_ occasion: Occasion) -> some View {

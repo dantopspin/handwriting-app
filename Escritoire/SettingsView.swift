@@ -2,6 +2,8 @@ import StoreKit
 import SwiftUI
 
 struct SettingsView: View {
+    /// Shows the welcome again, once the settings have gone.
+    let welcome: () -> Void
     @Environment(HandStore.self) private var hands
     @Environment(\.dismiss) private var dismiss
     @AppStorage("defaultHand") private var defaultHand = ""
@@ -25,11 +27,14 @@ struct SettingsView: View {
                     Text(UIDevice.current.userInterfaceIdiom == .pad ? "Plays while a letter writes itself. It stays quiet when your iPad is on silent." : "Plays while a letter writes itself. It stays quiet when your iPhone is on silent.")
                 }
                 Section {
+                    Button { welcome(); dismiss() } label: { Label { Text("Show the welcome again").foregroundStyle(Brand.Colors.text) } icon: { Image(systemName: "play.circle") } }
                     NavigationLink { PrivacyView() } label: { Label("Privacy", systemImage: "hand.raised") }
                     NavigationLink { CreditsView() } label: { Label("Credits", systemImage: "heart") }
                 }
             }
             .scrollContentBackground(.hidden)
+            // Nothing to pull where everything is in sight.
+            .scrollBounceBehavior(.basedOnSize)
             .background(Brand.Colors.ground)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

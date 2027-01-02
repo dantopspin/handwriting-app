@@ -149,18 +149,22 @@ struct Envelope: View {
     }
 }
 
+enum EnvelopeSide { case back, front }
+
 /// The envelope itself. What is given lies between its back and its front.
 struct OpenEnvelope<Content: View>: View {
     let occasion: Occasion
     let width: Double
+    /// Only one half, when something larger than the envelope lies between them.
+    var side: EnvelopeSide?
     @ViewBuilder let content: Content
 
     var body: some View {
         let flap = width * 0.52, height = Envelope.height(width: width)
         ZStack(alignment: .top) {
-            Canvas { canvas, _ in back(&canvas, flap: flap, height: height) }
+            if side != .front { Canvas { canvas, _ in back(&canvas, flap: flap, height: height) } }
             content
-            Canvas { canvas, _ in front(&canvas, flap: flap, height: height) }.allowsHitTesting(false)
+            if side != .back { Canvas { canvas, _ in front(&canvas, flap: flap, height: height) }.allowsHitTesting(false) }
         }
         .frame(width: width, height: height)
         // Folded paper has soft corners.

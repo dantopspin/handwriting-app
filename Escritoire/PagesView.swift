@@ -13,6 +13,12 @@ struct PagesView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage("defaultHand") private var defaultHand = ""
+    @AppStorage("hasBegun") private var hasBegun = false
+    @AppStorage("offersHand") private var offersHand = false
+    /// Nil until the first look at the letters. Somebody who has some never sees the welcome by surprise.
+    @State private var isFirst: Bool?
+    @State private var wantsWelcome = false
+    @State private var isWritingHand = false
     @State private var path = NavigationPath()
     @State private var isSearching = false
     @State private var isShowingSettings = false
@@ -22,6 +28,30 @@ struct PagesView: View {
     @State private var window = Room.window
 
     var body: some View {
+        Group {
+            if isFirst ?? (!hasBegun && letters.isEmpty) { FirstRun(hand: hand, finish: finish).transition(.opacity) } else { everything.transition(.opacity) }
+        }
+        .onAppear {
+            guard isFirst == nil else { return }
+            isFirst = !hasBegun && letters.isEmpty
+            if !letters.isEmpty { hasBegun = true }
+        }
+    }
+
+    /// The first run is over. What was chosen in it opens at once.
+    private func finish(_ ending: FirstRun.Ending) {
+        hasBegun = true
+        path = NavigationPath()
+        switch ending {
+        case .home: break
+        case .newLetter: path.append(DeskPlace.newLetter)
+        case .ownWords(let person): start(.everyday, with: "Dear \(person),\n\n")
+        case .change(let letter): path.append(NewPage(letter: letter, isChanging: true))
+        }
+        withAnimation(reduceMotion ? Brand.Motion.reduced : Brand.Motion.travel) { isFirst = false }
+    }
+
+    private var everything: some View {
         NavigationStack(path: $path) {
             Group {
                 if isSearching {
@@ -34,7 +64,7 @@ struct PagesView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationTitle("Letters")
             .navigationDestination(for: Letter.self) { LetterView(letter: $0) }
-            .navigationDestination(for: NewPage.self) { LetterView(letter: $0.letter, start: $0.start) }
+            .navigationDestination(for: NewPage.self) { LetterView(letter: $0.letter, start: $0.start, isChanging: $0.isChanging) }
             .navigationDestination(for: Occasion.self) { occasion in
                 ReadyLetterView(occasion: occasion, hand: hand(for: occasion)) { start(occasion, with: $0) }
             }
@@ -46,7 +76,12 @@ struct PagesView: View {
                     NewLetterView(hand: hand, begin: { path.append(NewPage(letter: Letter(occasion: .everyday, hand: hand(for: .everyday)), start: $0)) }) { path.append($0) }
                 }
             }
-            .sheet(isPresented: $isShowingSettings) { SettingsView() }
+            .sheet(isPresented: $isShowingSettings, onDismiss: {
+                guard wantsWelcome else { return }
+                wantsWelcome = false
+                withAnimation(reduceMotion ? Brand.Motion.reduced : Brand.Motion.travel) { isFirst = true }
+            }) { SettingsView { wantsWelcome = true } }
+            .fullScreenCover(isPresented: $isWritingHand) { YourHandView { defaultHand = HandChoice.mine.rawValue } }
             // Above the buttons at the foot, and away from the keyboard of the first letter.
             .deletes($deleting, undoAt: letters.isEmpty && !isWide ? .top : .bottom, inset: isSearching ? Brand.Space.inset : isWide ? Brand.Space.group + Brand.Size.button + Brand.Space.item : letters.isEmpty ? 0 : 74)
             .task { Letter.removeOld(in: context) }
@@ -105,7 +140,7 @@ struct PagesView: View {
 
     @ViewBuilder private var narrowDesk: some View {
         if letters.isEmpty {
-            FirstLetter { start(.everyday, with: $0) } other: { path.append(DeskPlace.newLetter) }
+            FirstLetter { start(.everyday, with: "Dear \($0),\n\n") } other: { path.append(DeskPlace.newLetter) }
                 .overlay(alignment: .topLeading) { deletedButton(upTo: 0).padding(.horizontal, Brand.Space.inset) }
                 .overlay(alignment: .topTrailing) {
                     DeskButton(name: "Settings", symbol: "gearshape") { isShowingSettings = true }.padding(.horizontal, Brand.Space.inset)
@@ -120,8 +155,29 @@ struct PagesView: View {
                     .padding(.top, Brand.Space.pair)
                 }
                 .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .overlay(alignment: .bottom) { pileBar }
+            .overlay(alignment: .bottom) {
+                VStack(spacing: Brand.Space.item) {
+                    // Above what fades behind the buttons.
+                    handOffer.padding(.horizontal, Brand.Space.inset).zIndex(1)
+                    pileBar
+                }
+            }
+        }
+    }
+
+    /// Once, after the first letter.
+    @ViewBuilder private var handOffer: some View {
+        if offersHand, !hands.isReady, !letters.isEmpty {
+            HandOffer(isSlim: isWide) {
+                offersHand = false
+                isWritingHand = true
+            } close: {
+                withAnimation(reduceMotion ? Brand.Motion.reduced : Brand.Motion.change) { offersHand = false }
+            }
+            .frame(maxWidth: 480)
+            .transition(.opacity)
         }
     }
 
@@ -178,6 +234,7 @@ struct PagesView: View {
                 .minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
+            handOffer
             deletedButton(upTo: 1)
             if !letters.isEmpty { DeskButton(name: "Search", symbol: "magnifyingglass") { show(search: true) } }
             DeskButton(name: "Settings", symbol: "gearshape") { isShowingSettings = true }

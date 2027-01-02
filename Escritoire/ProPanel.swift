@@ -16,7 +16,6 @@ struct ProPanel: View {
     @Environment(ProStore.self) private var pro
     @Environment(\.purchase) private var purchase
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var chosen = ProStore.Plan.year
     @State private var isBusy = false
     @State private var hasTried = false
@@ -63,7 +62,7 @@ struct ProPanel: View {
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 20)
             .padding(.top, 20)
-            .padding(.bottom, isTall ? Brand.Space.pair : Brand.Space.item)
+            .padding(.bottom, Brand.Space.item)
             .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -83,7 +82,8 @@ struct ProPanel: View {
         .onChange(of: pro.isPro) { if pro.isPro, !isBusy { finish() } }
     }
 
-    private var isTall: Bool { typeSize > .xLarge }
+    /// Very large text needs the whole screen, and scrolls there.
+    private var isTall: Bool { height > Room.screen.height - 100 }
 
     // MARK: What it is
 

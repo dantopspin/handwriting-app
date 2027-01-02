@@ -6,6 +6,8 @@ import SwiftUI
 struct LetterView: View {
     @Bindable var letter: Letter
     var start = PageStart.text
+    /// Opens with the keyboard, although it is written already.
+    var isChanging = false
     @Environment(HandStore.self) private var hands
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
@@ -150,7 +152,7 @@ struct LetterView: View {
             }
             guard drawing == nil, !isEditing else { return }
             // A ready text is not written yet.
-            if letter.hasText, letter.modelContext != nil { redraw() } else { isEditing = true }
+            if isChanging { editText() } else if letter.hasText, letter.modelContext != nil { redraw() } else { isEditing = true }
         }
         .penSound(drawing, since: started)
         .onDisappear { job?.cancel(); prepared?.result.cancel(); save() }

@@ -20,8 +20,10 @@ enum Room: Equatable {
     static let isPossible = UIDevice.current.userInterfaceIdiom == .pad
 
     /// Known before the page is drawn. A change of room right after would take the cursor away.
-    static var window: CGSize {
-        guard isPossible else { return .zero }
+    static var window: CGSize { isPossible ? screen : .zero }
+
+    /// The whole window, on an iPhone too.
+    static var screen: CGSize {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         return (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.keyWindow?.bounds.size ?? .zero
     }

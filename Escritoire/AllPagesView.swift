@@ -130,6 +130,7 @@ struct PageList<Content: View>: View {
             .contentMargins(.horizontal, Brand.Space.inset, for: .scrollContent)
             .contentMargins(.top, Brand.Space.pair, for: .scrollContent)
             .listSectionSpacing(Brand.Space.pair)
+            .scrollBounceBehavior(.basedOnSize)
     }
 }
 

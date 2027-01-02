@@ -125,10 +125,18 @@ extension Letter {
 
 /// Before there is any letter: one question, and the name turns to ink.
 struct FirstLetter: View {
+    let action: LocalizedStringKey
+    /// Given the name.
     let begin: (String) -> Void
     let other: () -> Void
-    @State private var name = ""
+    @State private var name: String
+    @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var isTyping: Bool
+
+    init(action: LocalizedStringKey = "Start the letter", name: String = "", begin: @escaping (String) -> Void, other: @escaping () -> Void) {
+        (self.action, self.begin, self.other) = (action, begin, other)
+        _name = State(initialValue: name)
+    }
 
     private var person: String { name.trimmingCharacters(in: .whitespaces) }
 
@@ -154,10 +162,11 @@ struct FirstLetter: View {
                     .frame(minHeight: 88, maxHeight: 128)
                     .onTapGesture { isTyping = true }
             }
-            Text("Type a name and watch it turn to ink.").foregroundStyle(Brand.Colors.onDeskQuiet).multilineTextAlignment(.center)
+            // Very large text needs its room for the buttons.
+            if !typeSize.isAccessibilitySize { Text("Type a name and watch it turn to ink.").foregroundStyle(Brand.Colors.onDeskQuiet).multilineTextAlignment(.center) }
             Spacer(minLength: 0)
             VStack(spacing: Brand.Space.bind) {
-                Button("Start the letter", action: start).buttonStyle(MainButtonStyle()).disabled(person.isEmpty)
+                Button(action, action: start).buttonStyle(MainButtonStyle()).disabled(person.isEmpty)
                 Button("Write something else", action: other)
                     .foregroundStyle(Brand.Colors.action)
                     .frame(minHeight: Brand.Size.touch)
@@ -174,6 +183,6 @@ struct FirstLetter: View {
 
     private func start() {
         guard !person.isEmpty else { return }
-        begin("Dear \(person),\n\n")
+        begin(person)
     }
 }
