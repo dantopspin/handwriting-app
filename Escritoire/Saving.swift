@@ -6,8 +6,13 @@ extension ModelContext {
     func keep() {
         do {
             try save()
+            autosaveEnabled = true
             SaveProblem.quietUntil = .distantPast
         } catch {
+            // A failed save leaves a half-written letter open in the database, and the next good one would keep that too:
+            // the same letter twice. Reading throws it away. SwiftData must not save by itself until this works again.
+            autosaveEnabled = false
+            _ = try? fetchCount(FetchDescriptor<Letter>())
             SaveProblem.show { self.keep() }
         }
     }

@@ -4,7 +4,11 @@ import XCTest
 @MainActor final class ScreenTests: XCTestCase {
     let app = XCUIApplication()
 
-    override func setUp() async throws { continueAfterFailure = false }
+    /// To run them sideways: TEST_RUNNER_SIDEWAYS=1 xcodebuild test …
+    override func setUp() async throws {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = ProcessInfo.processInfo.environment["SIDEWAYS"] == nil ? .portrait : .landscapeLeft
+    }
 
     private func button(_ start: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch }
     private func tap(_ start: String) { let found = button(start); XCTAssert(found.waitForExistence(timeout: 20), "No button “\(start)”"); found.tap() }
@@ -17,7 +21,8 @@ import XCTest
     private func goHome() { for _ in 0..<4 where !button("Settings").waitForExistence(timeout: 2) { app.navigationBars.buttons.firstMatch.tap() } }
     private func begin() {
         if button("Start the letter").waitForExistence(timeout: 2) { tap("Write something else") } else { tap("New letter") }
-        tap("Blank")
+        // An empty iPad shows the occasions at home, so there it goes straight to the page.
+        if button("Blank").waitForExistence(timeout: 3) { tap("Blank") }
         XCTAssert(page.waitForExistence(timeout: 5))
     }
     private func type(_ text: String) {
