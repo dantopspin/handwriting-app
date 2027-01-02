@@ -4,6 +4,7 @@ import SwiftUI
 /// Every page, newest first.
 struct AllPagesView: View {
     let letters: [Letter]
+    @Query(filter: RecentlyDeletedView.filter) private var deleted: [Letter]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isSearching = false
     @State private var deleting: Letter?
@@ -30,6 +31,7 @@ struct AllPagesView: View {
                     ForEach(periods) { period in
                         Section { PageRows(letters: period.letters, deleting: $deleting) } header: { ListHeading(period.id) }
                     }
+                    if !deleted.isEmpty { Section { deletedRow }.listSectionSpacing(Brand.Space.group) }
                 }
                 .overlay {
                     if letters.isEmpty { Text("No pages yet").brandType(.heading).foregroundStyle(Brand.Colors.onDesk) }
@@ -45,7 +47,16 @@ struct AllPagesView: View {
                 Button("Search", systemImage: "magnifyingglass") { show(search: true) }.disabled(letters.isEmpty)
             }
         }
-        .asksBeforeDeleting($deleting)
+        .deletes($deleting)
+    }
+
+    private var deletedRow: some View {
+        NavigationLink(value: DeskPlace.deleted) {
+            LabeledContent { Text(deleted.count, format: .number) } label: {
+                Label { Text("Recently deleted").foregroundStyle(Brand.Colors.text) } icon: { Image(systemName: "trash").foregroundStyle(Brand.Colors.action) }
+            }
+        }
+        .listRowBackground(Brand.Colors.surface)
     }
 
     private func show(search: Bool) {
@@ -109,7 +120,7 @@ struct SearchView: View {
 }
 
 /// Cards of pages lying on the desk.
-private struct PageList<Content: View>: View {
+struct PageList<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -147,11 +158,21 @@ private struct PageRows: View {
                 .listRowInsets(EdgeInsets(top: Brand.Space.pair, leading: Brand.Space.inset, bottom: Brand.Space.pair, trailing: Brand.Space.inset))
                 .listRowBackground(Brand.Colors.surface)
                 .swipeActions(edge: .trailing) {
-                    // Without the destructive role: the row must stay until the question is answered.
-                    Button("Delete page", systemImage: "trash") { deleting = letter }.labelStyle(.iconOnly).tint(.red)
+                    Button("Delete", systemImage: "trash") { deleting = letter }.labelStyle(.iconOnly).tint(.red)
                 }
                 .contextMenu { DeleteButton { deleting = letter } }
         }
+    }
+}
+
+struct PageThumb: View {
+    let letter: Letter
+
+    var body: some View {
+        PaperSheet(paper: letter.paper, radius: Brand.Radius.paper)
+            .overlay { LetterPreview(letter: letter).fadesOut(above: letter.paper).clipShape(.rect(cornerRadius: Brand.Radius.paper)) }
+            .frame(width: 42, height: 54)
+            .accessibilityHidden(true)
     }
 }
 
@@ -162,10 +183,7 @@ private struct PageRow: View {
 
     var body: some View {
         HStack(spacing: Brand.Space.item) {
-            PaperSheet(paper: letter.paper, radius: Brand.Radius.paper)
-                .overlay { LetterPreview(letter: letter).fadesOut(above: letter.paper).clipShape(.rect(cornerRadius: Brand.Radius.paper)) }
-                .frame(width: 42, height: 54)
-                .accessibilityHidden(true)
+            PageThumb(letter: letter)
             VStack(alignment: .leading, spacing: Brand.Size.ring) {
                 SideBySide {
                     Text(letter.title).brandType(.name).foregroundStyle(Brand.Colors.text).lineLimit(1)
@@ -179,32 +197,6 @@ private struct PageRow: View {
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-    }
-}
-
-struct DeleteButton: View {
-    let action: () -> Void
-    var body: some View { Button("Delete page", systemImage: "trash", role: .destructive, action: action) }
-}
-
-extension View {
-    func asksBeforeDeleting(_ letter: Binding<Letter?>) -> some View { modifier(DeleteQuestion(letter: letter)) }
-}
-
-private struct DeleteQuestion: ViewModifier {
-    @Binding var letter: Letter?
-    @Environment(\.modelContext) private var context
-
-    func body(content: Content) -> some View {
-        content.alert("Delete this page?", isPresented: Binding { letter != nil } set: { if !$0 { letter = nil } }, presenting: letter) { letter in
-            Button("Delete page", role: .destructive) {
-                withAnimation { context.delete(letter) }
-                try? context.save()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { letter in
-            Text("“\(letter.title)” can’t be brought back.")
-        }
     }
 }
 

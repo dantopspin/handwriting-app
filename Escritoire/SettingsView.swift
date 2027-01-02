@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(HandStore.self) private var hands
     @Environment(\.dismiss) private var dismiss
     @AppStorage("defaultHand") private var defaultHand = ""
+    @AppStorage(PenSound.key) private var isPenHeard = true
     @State private var isWritingHand = false
     @Environment(ProStore.self) private var pro
     @State private var offer: ProPanel.Reason?
@@ -19,6 +20,9 @@ struct SettingsView: View {
                     NavigationLink { NewPageHandView(chosen: $defaultHand) } label: {
                         LabeledContent { Text(HandChoice(rawValue: defaultHand)?.name ?? String(localized: "To suit the occasion")) } label: { Label("New letters", systemImage: "pencil.and.scribble") }
                     }
+                    Toggle(isOn: $isPenHeard) { Label("Pen sound", systemImage: "speaker.wave.2") }
+                } footer: {
+                    Text(UIDevice.current.userInterfaceIdiom == .pad ? "Plays while a letter writes itself. It stays quiet when your iPad is on silent." : "Plays while a letter writes itself. It stays quiet when your iPhone is on silent.")
                 }
                 Section {
                     NavigationLink { PrivacyView() } label: { Label("Privacy", systemImage: "hand.raised") }
@@ -160,6 +164,10 @@ private struct CreditsView: View {
                 Text("penStroke, used under the Apache License 2.0.")
                 Link("penStroke", destination: URL(string: "https://github.com/forbesjon2/penStroke")!)
                 Link("Apache License 2.0", destination: URL(string: "https://www.apache.org/licenses/LICENSE-2.0")!)
+            }
+            Section("Sound of the pens") {
+                Text("Made from recordings by black_trillium, khenshom and krb21, who gave them to the public domain.")
+                Link("Freesound", destination: URL(string: "https://freesound.org")!)
             }
             Section("Symbols") {
                 Text("A few symbols use the Hershey Fonts, originally created by Dr. A. V. Hershey while working at the U.S. National Bureau of Standards. The format of the font data was originally created by James Hurt, Cognition, Inc.")

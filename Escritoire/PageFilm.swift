@@ -15,8 +15,9 @@ nonisolated extension PageExport {
     /// The finished page stays for a moment.
     private static let rest = 1.6
 
+    /// - Parameter isHeard: whether the film has the sound of the pen.
     /// - Returns: an MP4 that plays everywhere. A long page moves up while it is written.
-    @concurrent func film(named name: String) async throws -> URL {
+    @concurrent func film(named name: String, isHeard: Bool = false) async throws -> URL {
         let folder = URL.temporaryDirectory.appending(path: "Share/\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appending(path: "\(name).mp4")
@@ -59,6 +60,21 @@ nonisolated extension PageExport {
             kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height
         ])
         writer.add(input)
+        let samples = isHeard ? PenSound.samples(of: page, nib: drawing.nib) : [], format = try PenSound.format()
+        let sound = samples.isEmpty ? nil : AVAssetWriterInput(mediaType: .audio, outputSettings: [
+            AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: PenSound.rate, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 64_000
+        ])
+        sound?.expectsMediaDataInRealTime = false
+        if let sound { writer.add(sound) }
+        var heard = 0
+        /// The writer wants pictures and sound side by side.
+        func addSound() throws {
+            guard let sound, heard < samples.count, sound.isReadyForMoreMediaData else { return }
+            let end = min(heard + PenSound.rate / 4, samples.count)
+            guard sound.append(try PenSound.piece(samples[heard..<end], format: format)) else { throw writer.error ?? FilmFailure() }
+            heard = end
+            if heard == samples.count { sound.markAsFinished() }
+        }
         guard writer.startWriting() else { throw writer.error ?? FilmFailure() }
         writer.startSession(atSourceTime: .zero)
         var isFinished = false
@@ -85,8 +101,10 @@ nonisolated extension PageExport {
                 top += (min(max(goal, 0), Double(whole - height)) - top) * 0.15
             }
 
+            if Double(heard) / Double(PenSound.rate) < Double(frame) / Double(Self.rate) + 0.5 { try addSound() }
             while !input.isReadyForMoreMediaData {
                 guard writer.status == .writing else { throw writer.error ?? FilmFailure() }
+                try addSound()
                 try await Task.sleep(for: .milliseconds(4))
             }
             guard let pool = frames.pixelBufferPool else { throw FilmFailure() }
@@ -116,6 +134,11 @@ nonisolated extension PageExport {
             }
         }
         input.markAsFinished()
+        while heard < samples.count {
+            guard writer.status == .writing else { throw writer.error ?? FilmFailure() }
+            try addSound()
+            if sound?.isReadyForMoreMediaData == false { try await Task.sleep(for: .milliseconds(4)) }
+        }
         isFinished = true
         await writer.finishWriting()
         guard writer.status == .completed else { throw writer.error ?? FilmFailure() }

@@ -1,9 +1,14 @@
 import SwiftData
 import SwiftUI
 
+/// Where the first screen leads, beside the letters.
+enum DeskPlace { case allPages, newLetter, deleted }
+
 /// The first screen: the latest page on the desk, what to write for, and what was written before.
 struct PagesView: View {
-    @Query(sort: \Letter.lastWritten, order: .reverse) private var letters: [Letter]
+    @Query(filter: #Predicate<Letter> { $0.deletedOn == nil }, sort: \Letter.lastWritten, order: .reverse) private var letters: [Letter]
+    @Query(filter: RecentlyDeletedView.filter) private var deleted: [Letter]
+    @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -12,8 +17,8 @@ struct PagesView: View {
     @State private var isSearching = false
     @State private var isShowingSettings = false
     @State private var deleting: Letter?
-
-    private enum Place { case allPages, newLetter }
+    /// It keeps its size when a keyboard comes up. Without it the desk would change under a page that is being typed, and its name field would take the cursor.
+    @State private var window = Room.window
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -32,15 +37,18 @@ struct PagesView: View {
             .navigationDestination(for: Occasion.self) { occasion in
                 ReadyLetterView(occasion: occasion, hand: hand(for: occasion)) { start(occasion, with: $0) }
             }
-            .navigationDestination(for: Place.self) { place in
+            .navigationDestination(for: DeskPlace.self) { place in
                 switch place {
                 case .allPages: AllPagesView(letters: letters)
+                case .deleted: RecentlyDeletedView()
                 case .newLetter:
                     NewLetterView(hand: hand, begin: { path.append(NewPage(letter: Letter(occasion: .everyday, hand: hand(for: .everyday)), start: $0)) }) { path.append($0) }
                 }
             }
             .sheet(isPresented: $isShowingSettings) { SettingsView() }
-            .asksBeforeDeleting($deleting)
+            // Above the two buttons at the foot, and away from the keyboard of the first letter.
+            .deletes($deleting, undoAt: letters.isEmpty && !isWide ? .top : .bottom, inset: isWide || isSearching ? Brand.Space.inset : letters.isEmpty ? 0 : 74)
+            .task { Letter.removeOld(in: context) }
         }
     }
 
@@ -56,12 +64,27 @@ struct PagesView: View {
 
     // MARK: On the desk
 
+    private var isWide: Bool { sizeClass == .regular && !typeSize.isAccessibilitySize && WideDesk<EmptyView, EmptyView>.fits(window) }
+
+    /// Otherwise found under all letters. With so few that they all lie on the desk, nothing leads there.
+    @ViewBuilder private func deletedButton(upTo few: Int) -> some View {
+        if letters.count <= few, !deleted.isEmpty { DeskButton(name: "Recently deleted", symbol: "trash") { path.append(DeskPlace.deleted) } }
+    }
+
     @ViewBuilder private var desk: some View {
         // Very large text needs the one column of the iPhone.
         if sizeClass == .regular && !typeSize.isAccessibilitySize {
             GeometryReader { area in
-                if WideDesk<EmptyView, EmptyView>.fits(area.size) { wideDesk(area.size) } else { narrowDesk }
+                if area.size.width == 0 {
+                    // Not measured yet.
+                    Color.clear
+                } else if WideDesk<EmptyView, EmptyView>.fits(CGSize(width: area.size.width, height: max(area.size.height, window.height))) {
+                    wideDesk(area.size)
+                } else {
+                    narrowDesk
+                }
             }
+            .background { WindowReader { window = $0 } }
         } else {
             narrowDesk
         }
@@ -69,7 +92,7 @@ struct PagesView: View {
 
     private func wideDesk(_ area: CGSize) -> some View {
         WideDesk(letters: letters, area: area, deleting: $deleting) { path.append($0) } choose: { path.append($0) } seeAll: {
-            path.append(Place.allPages)
+            path.append(DeskPlace.allPages)
         } startPage: {
             start(.everyday)
         } header: {
@@ -81,7 +104,8 @@ struct PagesView: View {
 
     @ViewBuilder private var narrowDesk: some View {
         if letters.isEmpty {
-            FirstLetter { start(.everyday, with: $0) } other: { path.append(Place.newLetter) }
+            FirstLetter { start(.everyday, with: $0) } other: { path.append(DeskPlace.newLetter) }
+                .overlay(alignment: .topLeading) { deletedButton(upTo: 0).padding(.horizontal, Brand.Space.inset) }
                 .overlay(alignment: .topTrailing) {
                     DeskButton(name: "Settings", symbol: "gearshape") { isShowingSettings = true }.padding(.horizontal, Brand.Space.inset)
                 }
@@ -90,7 +114,7 @@ struct PagesView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Brand.Space.inset) {
                         pileHeader.padding(.horizontal, Brand.Space.inset)
-                        Pile(letters: letters, deleting: $deleting, height: area.size.height - 76) { path.append($0) } openAll: { path.append(Place.allPages) }
+                        Pile(letters: letters, deleting: $deleting, height: area.size.height - 76) { path.append($0) } openAll: { path.append(DeskPlace.allPages) }
                     }
                     .padding(.top, Brand.Space.pair)
                 }
@@ -104,6 +128,7 @@ struct PagesView: View {
         HStack(spacing: Brand.Space.item) {
             Text("Letters").brandType(.display).foregroundStyle(Brand.Colors.onDesk).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
+            deletedButton(upTo: Pile.behind + 1)
             DeskButton(name: "Settings", symbol: "gearshape") { isShowingSettings = true }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -124,7 +149,7 @@ struct PagesView: View {
                 .floating(in: .capsule)
                 .contentShape(.capsule)
             }
-            Button { path.append(Place.newLetter) } label: {
+            Button { path.append(DeskPlace.newLetter) } label: {
                 Image(systemName: "square.and.pencil")
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(Brand.Colors.onAction)
@@ -152,6 +177,7 @@ struct PagesView: View {
                 .minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
+            deletedButton(upTo: 1)
             if !letters.isEmpty { DeskButton(name: "Search", symbol: "magnifyingglass") { show(search: true) } }
             DeskButton(name: "Settings", symbol: "gearshape") { isShowingSettings = true }
         }

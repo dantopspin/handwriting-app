@@ -37,11 +37,14 @@ struct PageText: UIViewRepresentable {
         view.tintColor = isInk ? UIColor(Brand.Colors.selection) : UIColor(color)
         if view.isInk != isInk { view.isInk = isInk }
         if view.ink != ink { view.ink = ink }
+        // Letters may have been typed since this was drawn. What was there before must not take their place.
+        let styled = coordinator.typed.isNews(styled) ? styled : coordinator.look?.styled ?? styled
+        let isNewPlace = coordinator.chosen.isNews(selection)
         if view.markedTextRange == nil {
             let look = Look(styled: styled, color: shown, typeSize: typeSize)
             if look != coordinator.look || view.text != styled.text { coordinator.show(look, in: view) }
         }
-        if let selection, selection != coordinator.selection, view.markedTextRange == nil { coordinator.select(selection, in: view) }
+        if let selection, isNewPlace, selection != coordinator.selection, view.markedTextRange == nil { coordinator.select(selection, in: view) }
         if view.hidesKeyboard != hidesKeyboard { view.hidesKeyboard = hidesKeyboard }
         coordinator.settleFocus(of: view)
     }
@@ -62,6 +65,9 @@ struct PageText: UIViewRepresentable {
         var look: Look?
         /// What the page was last told, so that only changes from outside move the cursor.
         var selection: Range<Int>?
+        /// What was typed and chosen here, until the page has drawn it.
+        var typed = Echo<StyledText>()
+        var chosen = Echo<Range<Int>?>()
         /// Changes made here are not typed by anyone.
         private var isChanging = false
 
@@ -198,10 +204,10 @@ struct PageText: UIViewRepresentable {
                 view.replace(range, withText: now.substring(with: NSRange(location: before, length: now.length - before - after)))
             }
             isChanging = false
-            parent.styled = new
+            tell(new)
             show(Look(styled: new, color: parent.shown, typeSize: parent.typeSize), in: view)
             select(cursor..<cursor, in: view)
-            parent.selection = cursor..<cursor
+            tell(cursor..<cursor)
             view.showCursor()
         }
 
@@ -209,7 +215,7 @@ struct PageText: UIViewRepresentable {
             guard !isChanging, let view = view as? PageTextView else { return }
             var new = parent.styled
             new.setText(view.text)
-            parent.styled = new
+            tell(new)
             if view.markedTextRange == nil {
                 isChanging = true
                 look = Look(styled: new, color: parent.shown, typeSize: parent.typeSize)
@@ -231,11 +237,24 @@ struct PageText: UIViewRepresentable {
             let now = Self.characters(view.selectedRange, in: view.text)
             guard now != selection else { return }
             selection = now
-            parent.selection = now
+            tell(now)
+        }
+
+        private func tell(_ new: StyledText) {
+            if new != parent.styled { typed.sent(new) }
+            parent.styled = new
+        }
+
+        private func tell(_ new: Range<Int>) {
+            if new != parent.selection { chosen.sent(new) }
+            parent.selection = new
         }
 
         func textViewDidBeginEditing(_ view: UITextView) { if !parent.isFocused { parent.focusChanged(true) } }
-        func textViewDidEndEditing(_ view: UITextView) { if parent.isFocused { parent.focusChanged(false) } }
+        func textViewDidEndEditing(_ view: UITextView) {
+            if parent.isFocused { parent.focusChanged(false) }
+            (view as? PageTextView)?.showStart()
+        }
 
         // MARK: Places
 
@@ -249,6 +268,26 @@ struct PageText: UIViewRepresentable {
             let start = text.prefix(range.lowerBound).utf16.count
             return NSRange(location: start, length: text.dropFirst(range.lowerBound).prefix(range.count).utf16.count)
         }
+    }
+}
+
+/// Tells what comes from outside from what was sent there and comes back, perhaps late.
+struct Echo<Value: Equatable> {
+    private var waiting: [Value] = []
+    private var last: Value?
+
+    mutating func sent(_ value: Value) { waiting.append(value) }
+
+    mutating func isNews(_ value: Value) -> Bool {
+        defer { last = value }
+        if let place = waiting.firstIndex(of: value) {
+            if value == waiting.last { waiting = [] } else { waiting.removeFirst(place + 1) }
+            return false
+        }
+        // Drawn before anything that was sent had arrived.
+        if !waiting.isEmpty, value == last { return false }
+        waiting = []
+        return true
     }
 }
 
@@ -372,6 +411,24 @@ final class PageTextView: UITextView {
     }
 
     @objc private func keyboardCameUp() { showCursor() }
+
+    /// The page was moved up for the keys. Once they are gone, it goes back where the cursor is seen from the top too.
+    private func scrollToStart() {
+        let cursor = selectedTextRange.map { caretRect(for: $0.end) }
+        guard let page = sequence(first: superview, next: { $0?.superview }).lazy.compactMap({ $0 as? UIScrollView }).first, let cursor, cursor.origin.y.isFinite else { return }
+        let top = -page.adjustedContentInset.top, height = page.bounds.height - page.adjustedContentInset.top - page.adjustedContentInset.bottom
+        if page.contentOffset.y > top, convert(cursor, to: page).maxY < height { page.setContentOffset(CGPoint(x: page.contentOffset.x, y: top), animated: true) }
+    }
+
+    func showStart() {
+        // On an iPhone a panel takes the place of the keys.
+        guard Room.isPossible, !isScrollEnabled else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(0.4))
+            guard let self, !isFirstResponder, window != nil else { return }
+            scrollToStart()
+        }
+    }
 
     /// A field as long as its text lies in the page, and the page has to move.
     func showCursor() {

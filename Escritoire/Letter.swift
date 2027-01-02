@@ -28,6 +28,8 @@ final class Letter {
     var created: Date = Date.now
     /// Not called `updated`: that name already means something else to Core Data.
     var lastWritten: Date = Date.now
+    /// Nil for a letter that is kept. Not called `deleted`: that means something else to Core Data.
+    var deletedOn: Date?
 
     init(occasion: Occasion, hand: HandChoice, text: String = "") {
         self.text = text

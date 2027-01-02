@@ -32,7 +32,7 @@ struct LetterView: View {
     @State private var isChoosing = false
     @State private var look = Look.hand
     /// The whole window, also where the keyboard lies.
-    @State private var area = CGSize.zero
+    @State private var area = Room.window
     @State private var isKeyboardUp = false
     /// The keyboard is for the page, and not for a name that is asked for.
     @State private var isTyping = false
@@ -46,6 +46,8 @@ struct LetterView: View {
     /// How the page was before each change, the latest last, and how it is now.
     @State private var history: [Letter.Version] = []
     @State private var known: Letter.Version?
+    /// What a new letter began with, until it is done for the first time.
+    @State private var firstBlocks: [Block]?
     /// When the last change was one that goes on: a pull of the slider, or a finger in the color picker.
     @State private var pulled: Date?
 
@@ -84,7 +86,7 @@ struct LetterView: View {
         .safeAreaInset(edge: .trailing, spacing: 0) { if hasPanel, room == .side { panel.transition(.move(edge: .trailing)) } }
         .safeAreaInset(edge: .bottom, spacing: 0) { if hasPanel, room == .below { panel.transition(.move(edge: .bottom)) } }
         .deskBackground()
-        .background { Color.clear.ignoresSafeArea().onGeometryChange(for: CGSize.self) { $0.size } action: { area = $0 } }
+        .background { WindowReader { area = $0 } }
         .modifier(KeyboardWatch(isUp: $isKeyboardUp))
         .onChange(of: room) { if room != .narrow { closePanels() } }
         .navigationTitle(!letter.hasText ? "New letter" : isEditing ? typedTitle ?? letter.title : letter.title)
@@ -142,11 +144,15 @@ struct LetterView: View {
         .fullScreenCover(isPresented: $isMakingCards) { CardsView(letter: letter) }
         .sheet(isPresented: $isChoosing) { LookSheet(letter: letter, look: $look, sheets: isEditing ? nil : drawing?.page.written.count, chooseHand: choose, choosePaper: choose) }
         .onAppear {
-            if known == nil { known = letter.version }
+            if known == nil {
+                known = letter.version
+                if letter.modelContext == nil { firstBlocks = letter.blocks }
+            }
             guard drawing == nil, !isEditing else { return }
             // A ready text is not written yet.
             if letter.hasText, letter.modelContext != nil { redraw() } else { isEditing = true }
         }
+        .penSound(drawing, since: started)
         .onDisappear { job?.cancel(); prepared?.result.cancel(); save() }
         .onChange(of: letter.ink) { remember(); save() }
         .onChange(of: letter.pen) { remember(); save(); redraw() }
@@ -164,7 +170,8 @@ struct LetterView: View {
         drawing = written
         moveMarks()
         letter.lastWritten = .now
-        if letter.modelContext == nil { context.insert(letter); known = letter.version } else { remember() }
+        if letter.modelContext == nil { context.insert(letter) }
+        if firstBlocks != nil { firstBlocks = nil; known = letter.version } else { remember() }
         save()
         if wasMadeSmaller { wasMadeSmaller = false; countSheets() }
         // What was written while typing only has to be read back.
@@ -182,6 +189,11 @@ struct LetterView: View {
     /// SwiftData also saves by itself, but only now and then, and a page closed before that would lose changes.
     private func save() {
         if isEditing { moveMarks() }
+        // Going back or leaving the app keeps a new letter too, but not a ready text nobody changed.
+        if isEditing, letter.modelContext == nil, letter.hasText, letter.blocks != firstBlocks {
+            letter.lastWritten = .now
+            context.insert(letter)
+        }
         if letter.modelContext != nil { try? context.save() }
     }
 

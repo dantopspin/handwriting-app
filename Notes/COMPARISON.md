@@ -71,7 +71,7 @@ Penhand comes from its App Store text of 2.6.1 (a), website (w), Google Play tex
 
 | | Penhand | Ours now | Launch |
 |---|---|---|---|
-| Film of the pen writing | none found | Yes, MP4, free | Yes |
+| Film of the pen writing | none found | Yes, MP4, free, with or without the sound of the pen | Yes |
 | Picture | Pro | Yes, JPEG; free with a small mark | Yes |
 | Save to Photos | Pro | Yes; free with a small mark | Yes |
 | PDF | Pro | Built, Pro | Yes |
@@ -86,13 +86,14 @@ Penhand comes from its App Store text of 2.6.1 (a), website (w), Google Play tex
 
 | | Penhand | Ours now | Launch |
 |---|---|---|---|
-| Devices | iPhone, iPad, Android; iOS 16.4 | iPhone, iOS 18; iPad home and writing screen built, not yet tried on an iPad | iPhone and iPad (LOCKED) |
+| Devices | iPhone, iPad, Android; iOS 16.4 | iPhone, iOS 18; iPad home and writing screen built and tried on an iPad simulator, not on a real iPad | iPhone and iPad (LOCKED) |
 | Download size | 137 MB | about 14 MB, last measured before the new look | under 25 MB |
 | App's own language | 76 (a), 78 (w) | English | not decided |
 | Works offline, no account, no ads | Yes | Yes; only some dictation needs Apple's servers | Yes |
 | Usage counting | Yes, without your text | None | None |
 | Sync between devices | Your handwriting only, over iCloud | No | not decided |
 | Search your pages | not checked | Built | Yes |
+| Deleted letters can be brought back | not checked | Built: Undo, then 30 days in "Recently deleted" | Yes |
 | Free version | Writing. Saving and sharing need Pro; Android text names some free limits (g) | Writing, film and picture with a small mark | Yes, with mark (LOCKED) |
 | Prices | $3.99 (first month $2.99) / $19.99 / $39.99 | The same; pretend purchases work | Same (LOCKED) |
 
@@ -112,6 +113,9 @@ US App Store pages, read 1 Jan 2027. Where an app lists several prices for one p
 
 ## Log
 
+- 2 Jan 2027: looked at Platen (typewriter app, iPhone and iPad, out since 17 Sep 2026): 4.7 from 330 US ratings, 116 MB, $8.99 once, packs $1.99 to $2.99, three notes free. No direct rival, but the same feeling. Taken from it as ideas: "Recently deleted" and sound. Left out: charms, lamps, a sound for every key. Source: its App Store page, not the app itself.
+- 2 Jan 2027: Undo and "Recently deleted", and the sound of the pen (also in films), are in the app, as drawn and approved. Gone through by automatic taps on the iPhone 18 Pro simulator; still to try on the iPad and on real devices. Found and fixed there: a new letter was lost when somebody went back, or the app was closed, before tapping "Done".
+- 2 Jan 2027: the iPad writing screen was tried on an iPad simulator (iPad Air 11-inch). Found and fixed: new letters lost their first characters, no cursor in a first letter held sideways, the last letters stayed without ink, the "Add" list was cut off sideways, the page stayed scrolled.
 - 1 Jan 2027: numbered lists from Word (.docx), PowerPoint (.pptx) and OpenDocument files keep their numbers, letters and Roman numerals, also inside lists and tables and where a list goes on or starts anew (ListNumbers.swift). Numbered headings in Word keep theirs too. Tested on the Mac and the iPhone 18 Pro simulator with files made by our own script and by macOS, and 150 damaged ones. Later also with five real files from Apache Tika (not in the repository): two saved by Word 2013 and one Word file saved by LibreOffice. All numbers in them are as Word shows them, except one made-up kind of Greek letters, which comes in as 1, 2. The PowerPoint and OpenDocument ones turned out to have no counted list, so those two are still only tested with files made by our script and by macOS. Still dots: old .doc and .ppt. Not looked at: Pages and Keynote.
 - 1 Jan 2027: writing size (small, medium, large) under Ink, for every page. A file that would fill more than two sheets is written small by itself, with a note and "Make larger"; a size somebody chose is kept. The one-page Pages sample: 3 sheets instead of 7. In the reading test, small writing had at most 6 more unclear words of 342 than large (Wide: 7 instead of 1), and in some hands fewer. Seen working on the iPhone 18 Pro simulator. Drawing: Notes/drawings/long-files-smaller-writing.png.
 - 1 Jan 2027: the app reads old Excel and PowerPoint files (.xls, .ppt; OldOfficeFiles.swift, written by us, no new libraries). Tested on the Mac and the iPhone 18 Pro simulator, only with files our own script made (Excel 97 and 95, locked ones, a web page named .xls) and 160 damaged ones. Later also with four real files from Apache Tika (Mac only; not in the repository): the same table from Excel 97 and Excel 5 came in whole and alike, and so did a PowerPoint slide. The Excel 95 one holds no words; Excel 95 files are read the same way as Excel 5. Numbered lists come in with dots. Excel 4 and older cannot be read.

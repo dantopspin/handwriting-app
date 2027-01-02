@@ -19,6 +19,13 @@ enum Room: Equatable {
     /// An iPhone has no such panel, and is left alone at the moment typing starts.
     static let isPossible = UIDevice.current.userInterfaceIdiom == .pad
 
+    /// Known before the page is drawn. A change of room right after would take the cursor away.
+    static var window: CGSize {
+        guard isPossible else { return .zero }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.keyWindow?.bounds.size ?? .zero
+    }
+
     /// The widest a full sheet gets while somebody types on it.
     var typingWidth: Double { self == .side ? 640 : 760 }
 }
@@ -28,6 +35,30 @@ extension EnvironmentValues {
     @Entry var isWidePanel = false
     /// The tools stand in the top bar, with their names beside the pictures.
     @Entry var toolsInTopBar = false
+}
+
+/// Tells the size of the window. Anything measured in SwiftUI gets lower when a keyboard comes up, also where it ignores the safe area.
+struct WindowReader: UIViewRepresentable {
+    let changed: (CGSize) -> Void
+
+    func makeUIView(context: Context) -> Reader { Reader() }
+    func updateUIView(_ view: Reader, context: Context) { view.changed = changed }
+
+    final class Reader: UIView {
+        var changed: (CGSize) -> Void = { _ in }
+        private var told = CGSize.zero
+
+        override func didMoveToWindow() { super.didMoveToWindow(); tell() }
+        override func layoutSubviews() { super.layoutSubviews(); tell() }
+        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { nil }
+
+        private func tell() {
+            guard Room.isPossible, let size = window?.bounds.size, size != told else { return }
+            told = size
+            // Not while SwiftUI is still drawing.
+            Task { [weak self] in self?.changed(size) }
+        }
+    }
 }
 
 /// Whether keys cover the foot of the screen. The row over a connected keyboard is too low to count.

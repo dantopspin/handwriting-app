@@ -12,11 +12,14 @@ final class LiveInk {
     private(set) var drawing: PageDrawing?
     private(set) var map: InkMap?
     @ObservationIgnored private var waiting: Request?
+    @ObservationIgnored private var latest: Request?
     @ObservationIgnored private var isWriting = false
 
     init(drawing: PageDrawing? = nil) { self.drawing = drawing }
 
     func show(_ request: Request, hands: HandStore) {
+        guard request != latest else { return }
+        latest = request
         waiting = request
         guard !isWriting else { return }
         isWriting = true

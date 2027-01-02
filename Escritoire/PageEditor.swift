@@ -118,6 +118,8 @@ struct PageEditor: View {
         }
     }
 
+    private func writeLive() { if let request { live.show(request, hands: hands) } }
+
     private func livePage(_ part: PagePart) -> some View {
         PageScroll(paper: letter.paper, size: letter.size, page: live.drawing?.page, below: isChoosing ? Panel.height - 30 : 0, widest: room.typingWidth) { scale in
             if let drawing = live.drawing { PageInk(drawing: drawing, ink: letter.ink, paper: letter.paper).allowsHitTesting(false) }
@@ -139,7 +141,7 @@ struct PageEditor: View {
             if let part = liveText { livePage(part) } else { sheet }
         }
         .allowsHitTesting(dictation == nil && reading == nil)
-        .onChange(of: request, initial: true) { _, request in if let request { live.show(request, hands: hands) } }
+        .onChange(of: request, initial: true) { writeLive() }
         .onAppear {
             guard !hasStarted else { return }
             hasStarted = true
@@ -303,7 +305,7 @@ struct PageEditor: View {
                 .accessibilityHint("Speech, a photo, a file, a formula, a table, a ready text or a new page")
                 // At its button, where the finger is already.
                 .popover(isPresented: Binding { isAdding && room != .narrow } set: { isAdding = $0 }) {
-                    AddList { added($0) }.frame(width: 308).padding(.vertical, Brand.Space.pair).environment(\.toolsInTopBar, false)
+                    AddList(isLow: room == .side) { added($0) }.frame(width: room == .side ? 616 : 308).padding(.vertical, Brand.Space.pair).environment(\.toolsInTopBar, false)
                 }
         }
         .buttonStyle(ToolStyle())
@@ -427,12 +429,21 @@ struct PageEditor: View {
     }
 
     private func text(_ id: UUID, scrolls: Bool, isInk: Bool = false) -> some View {
-        PageText(styled: binding(id, \.styled), selection: Binding { selections[id] } set: { new in
+        PageText(styled: typed(id), selection: Binding { selections[id] } set: { new in
             selections[id] = new
             if let new { lastText = (id, new.upperBound) }
         }, isFocused: focus == id, focusChanged: { isFocused in
             if isFocused { focus = id } else if focus == id { focus = nil }
         }, color: letter.ink.color, hidesKeyboard: isStyling, scrolls: scrolls, ink: isInk ? live.map : nil, isInk: isInk)
+    }
+
+    /// SwiftUI leaves out a change that comes in the same moment as another, and the ink would stop before the last letters.
+    private func typed(_ id: UUID) -> Binding<StyledText> {
+        let text = binding(id, \.styled)
+        return Binding { text.wrappedValue } set: { new in
+            text.wrappedValue = new
+            Task { writeLive() }
+        }
     }
 
     private func binding<Value>(_ id: UUID, _ path: WritableKeyPath<PagePart, Value>) -> Binding<Value> {
@@ -620,24 +631,41 @@ struct AddSheet: View {
 
 /// The things themselves: in a sheet on iPhone, and in a small list at the button on iPad.
 struct AddList: View {
+    /// In two columns, where the keys leave little height.
+    var isLow = false
     let add: (AddSheet.Choice) -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            row("Dictate", "mic") { add(.dictation) }
-            line
-            row("Photo of a page", "camera") { add(.photo) }
-            line
-            row("PDF, Word, Pages and more", "doc.text") { add(.file) }
-            line
-            row("Formula", "x.squareroot") { add(.content(.formula(MathLine()))) }
-            line
-            row("Table", "tablecells") { add(.content(.table(TableField.new))) }
-            line
-            row("Ready text", "envelope") { add(.readyText) }
-            line
-            row("New page", "doc.badge.plus") { add(.newPage) }
+        if isLow {
+            HStack(alignment: .top, spacing: 0) {
+                VStack(spacing: 0) { first }
+                VStack(spacing: 0) { second }
+            }
+        } else {
+            VStack(spacing: 0) {
+                first
+                line
+                second
+            }
         }
+    }
+
+    @ViewBuilder private var first: some View {
+        row("Dictate", "mic") { add(.dictation) }
+        line
+        row("Photo of a page", "camera") { add(.photo) }
+        line
+        row("PDF, Word, Pages and more", "doc.text") { add(.file) }
+        line
+        row("Formula", "x.squareroot") { add(.content(.formula(MathLine()))) }
+    }
+
+    @ViewBuilder private var second: some View {
+        row("Table", "tablecells") { add(.content(.table(TableField.new))) }
+        line
+        row("Ready text", "envelope") { add(.readyText) }
+        line
+        row("New page", "doc.badge.plus") { add(.newPage) }
     }
 
     private var line: some View { Divider().padding(.leading, Brand.Space.inset + Brand.Size.icon + Brand.Space.item).padding(.trailing, Brand.Space.inset) }

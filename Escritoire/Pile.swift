@@ -69,7 +69,7 @@ struct Pile: View {
             .accessibilityLabel("\(letter.title), \(letter.occasion.name), \(letter.lastWritten.shortDay)")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { open(letter) }
-            .accessibilityAction(named: "Delete page") { deleting = letter }
+            .accessibilityAction(named: "Delete") { deleting = letter }
             .contextMenu { DeleteButton { deleting = letter } }
     }
 
