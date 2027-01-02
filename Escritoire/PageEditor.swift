@@ -113,7 +113,7 @@ struct PageEditor: View {
         var style = letter.style
         style.tightFootroom = nil
         return liveText.map {
-            LiveInk.Request(styled: $0.styled, hand: letter.hand, revision: letter.hand == .mine ? hands.revision : 0, style: style,
+            LiveInk.Request(styled: $0.styled, hand: letter.hand, handVersion: letter.handVersion, style: style,
                             marks: marks(), seed: letter.seed, attempts: letter.attempts, nib: letter.pen.nib)
         }
     }
@@ -512,7 +512,7 @@ struct PageEditor: View {
     private func isLong(with contents: [PagePart.Content]) async -> Bool {
         guard letter.writingName.isEmpty else { return false }
         let all = parts.compactMap(\.block) + contents.map { PagePart(content: $0) }.compactMap(\.block)
-        return await PageDrawing.sheets(for: all, hand: await hands.hand(letter.hand), style: letter.style) > 2
+        return await PageDrawing.sheets(for: all, hand: await hands.hand(of: letter), style: letter.style) > 2
     }
 
     private func add(_ contents: [PagePart.Content]) {

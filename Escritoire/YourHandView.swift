@@ -158,7 +158,7 @@ struct YourHandView: View {
                 }
                 .multilineTextAlignment(.center)
                 HandLine(text: "Dear Grandma, thank you", hand: .mine, ink: .blueBlack)
-                    .id(hands.revision)
+                    .id(hands.newest)
                     .frame(height: 64)
                     .padding(.horizontal, Brand.Space.pair)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: Brand.Space.item)], spacing: Brand.Space.item) {

@@ -9,6 +9,8 @@ final class Letter {
     var text: String = ""
     var occasion: Occasion = Occasion.everyday
     var hand: HandChoice = HandChoice.easy
+    /// Which of the user's own handwritings this is. Empty for a built-in one, and for letters from before this was kept.
+    private(set) var handVersion: String = ""
     var pen: PenKind = PenKind.fountain
     var ink: InkColor = InkColor.blueBlack
     var neatness: Double = 0.6
@@ -31,12 +33,20 @@ final class Letter {
     /// Nil for a letter that is kept. Not called `deleted`: that means something else to Core Data.
     var deletedOn: Date?
 
-    init(occasion: Occasion, hand: HandChoice, text: String = "") {
+    /// - Parameter handVersion: from `HandStore.version(for:)`.
+    init(occasion: Occasion, hand: HandChoice, handVersion: String, text: String = "") {
         self.text = text
         self.occasion = occasion
         self.hand = hand
+        self.handVersion = handVersion
         pen = occasion.pen
         ink = occasion.ink
+    }
+
+    /// Takes a handwriting as it is now.
+    @MainActor func take(_ hand: HandChoice, from hands: HandStore) {
+        self.hand = hand
+        handVersion = hands.version(for: hand)
     }
 
     var hasText: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -81,7 +91,7 @@ final class Letter {
     /// Everything that can be changed on a written page, to go back to it later.
     struct Version: Equatable {
         fileprivate(set) var text: String, partData: Data, markData: Data
-        fileprivate(set) var hand: HandChoice, pen: PenKind, ink: InkColor, neatness: Double, paperID: String, sizeName: String, writingName: String, seed: Int
+        fileprivate(set) var hand: HandChoice, handVersion: String, pen: PenKind, ink: InkColor, neatness: Double, paperID: String, sizeName: String, writingName: String, seed: Int
         var attempts: [Int: Int]
 
         /// The same page, except for its marks and the words that were written again.
@@ -111,12 +121,13 @@ final class Letter {
 
     var version: Version {
         get {
-            Version(text: text, partData: partData, markData: markData, hand: hand, pen: pen, ink: ink, neatness: neatness, paperID: paperID, sizeName: sizeName,
+            Version(text: text, partData: partData, markData: markData, hand: hand, handVersion: handVersion, pen: pen, ink: ink, neatness: neatness, paperID: paperID, sizeName: sizeName,
                     writingName: writingName, seed: seed, attempts: attempts)
         }
         set {
             (text, partData, markData) = (newValue.text, newValue.partData, newValue.markData)
-            (hand, pen, ink, neatness) = (newValue.hand, newValue.pen, newValue.ink, newValue.neatness)
+            (hand, handVersion) = (newValue.hand, newValue.handVersion)
+            (pen, ink, neatness) = (newValue.pen, newValue.ink, newValue.neatness)
             (paperID, sizeName, writingName) = (newValue.paperID, newValue.sizeName, newValue.writingName)
             (seed, attempts) = (newValue.seed, newValue.attempts)
         }

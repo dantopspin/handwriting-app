@@ -141,7 +141,7 @@ struct CardsView: View {
             for card in cards where !card.isReady {
                 let letter = card.letter
                 let writer = CheckedWriter(composer: Composer(style: letter.style), rounds: 4)
-                let result = await writer.write(letter.blocks, in: await hands.hand(letter.hand), seed: UInt64(bitPattern: Int64(letter.seed)))
+                let result = await writer.write(letter.blocks, in: await hands.hand(of: letter), seed: UInt64(bitPattern: Int64(letter.seed)))
                 guard !Task.isCancelled, let index = cards.firstIndex(where: { $0.id == card.id }) else { return }
                 letter.attempts = result.attempts
                 cards[index].leftOut = result.page.missing
@@ -155,7 +155,7 @@ struct CardsView: View {
 extension Letter {
     /// This page for somebody else. It is not kept among the pages.
     func card(for name: String, insteadOf old: String, number: Int) -> Letter {
-        let card = Letter(occasion: occasion, hand: hand)
+        let card = Letter(occasion: occasion, hand: hand, handVersion: handVersion)
         card.version = version
         card.parts = parts.map { part in
             guard part.isText else { return part }
@@ -176,6 +176,7 @@ private struct CardEditor: View {
     let letter: Letter
     let close: () -> Void
     let changed: () -> Void
+    @Environment(HandStore.self) private var hands
     @State private var before: [Block]?
     @State private var version: Letter.Version?
     @State private var look = Look.hand
@@ -184,7 +185,7 @@ private struct CardEditor: View {
     var body: some View {
         PageEditor(letter: letter, drawing: nil, start: .text, isChoosing: isChoosing, marks: { letter.marks.moved(from: before?.words ?? [], to: letter.blocks.words) },
                    prepare: {}, name: { _ in }, openLook: { look = $0; isChoosing = true }, madeSmaller: {}) { _ in close() }
-            .sheet(isPresented: $isChoosing) { LookSheet(letter: letter, look: $look, sheets: nil) { letter.hand = $0 } choosePaper: { letter.paperID = $0.id } }
+            .sheet(isPresented: $isChoosing) { LookSheet(letter: letter, look: $look, sheets: nil) { letter.take($0, from: hands) } choosePaper: { letter.paperID = $0.id } }
             .deskBackground()
             .navigationTitle(letter.title)
             .navigationBarTitleDisplayMode(.inline)
@@ -341,7 +342,7 @@ private struct CardStack: View {
                 var images: [URL] = [], pdfs: [URL] = []
                 for card in cards {
                     let letter = card.letter
-                    let drawing = await PageDrawing.make(letter.blocks, hand: await hands.hand(letter.hand), style: letter.style, marks: letter.marks,
+                    let drawing = await PageDrawing.make(letter.blocks, hand: await hands.hand(of: letter), style: letter.style, marks: letter.marks,
                                                          seed: letter.seed, attempts: letter.attempts, nib: letter.pen.nib)
                     try Task.checkCancellation()
                     let files = try await PageExport(drawing: drawing, ink: letter.ink, paper: letter.paper, inkOnly: false, isMarked: isMarked).write(named: PageExport.fileName(card.name))

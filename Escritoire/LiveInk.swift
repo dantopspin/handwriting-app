@@ -6,7 +6,7 @@ import UIKit
 @Observable
 final class LiveInk {
     struct Request: Equatable {
-        var styled: StyledText, hand: HandChoice, revision: Int, style: PageStyle, marks: [Mark], seed: Int, attempts: [Int: Int], nib: Nib
+        var styled: StyledText, hand: HandChoice, handVersion: String, style: PageStyle, marks: [Mark], seed: Int, attempts: [Int: Int], nib: Nib
     }
 
     private(set) var drawing: PageDrawing?
@@ -26,7 +26,7 @@ final class LiveInk {
         Task {
             while let next = waiting {
                 waiting = nil
-                let new = await Self.write(next, hand: await hands.hand(next.hand))
+                let new = await Self.write(next, hand: await hands.hand(next.hand, version: next.handVersion))
                 (drawing, map) = (new.0, new.1)
             }
             isWriting = false

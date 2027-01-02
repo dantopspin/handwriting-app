@@ -81,7 +81,7 @@ struct LookTools: View {
 
     var body: some View {
         tool(.hand, letter.hand.name) {
-            HandLine(text: "hello", hand: letter.hand, ink: letter.ink, color: Brand.Colors.text).frame(width: 46, height: 24)
+            HandLine(text: "hello", hand: letter.hand, version: letter.handVersion, ink: letter.ink, color: Brand.Colors.text).frame(width: 46, height: 24)
         }
         tool(.ink, "\(letter.pen.name), \(letter.ink.name)") {
             Circle().fill(letter.ink.color).frame(width: 22, height: 22).overlay { Circle().strokeBorder(Brand.Colors.surface, lineWidth: 1) }

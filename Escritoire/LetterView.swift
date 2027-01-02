@@ -56,7 +56,7 @@ struct LetterView: View {
     /// A page checked ahead of time, while the user is still typing.
     private struct Prepared {
         struct Key: Equatable {
-            var blocks: [Block], hand: HandChoice, style: PageStyle, seed: Int, revision: Int
+            var blocks: [Block], hand: HandChoice, handVersion: String, style: PageStyle, seed: Int
         }
         var key: Key
         var result: Task<CheckedWriter.Result, Never>
@@ -162,7 +162,6 @@ struct LetterView: View {
         .onChange(of: letter.writing) { sheetsBefore = nil; if remember() { save(); redraw(thenCheck: true) } }
         .onChange(of: letter.neatness) { if remember() { save(); redraw(thenCheck: true) } }
         .onChange(of: scenePhase) { if scenePhase != .active { save() } }
-        .onChange(of: hands.revision) { if letter.hand == .mine, !isEditing { redraw(thenCheck: true) } }
     }
 
     // MARK: Typing
@@ -183,7 +182,7 @@ struct LetterView: View {
     private func countSheets() {
         guard letter.writing == .small else { return }
         Task {
-            let before = await PageDrawing.sheets(for: letter.blocks, hand: await hands.hand(letter.hand), style: letter.style(writing: .large))
+            let before = await PageDrawing.sheets(for: letter.blocks, hand: await hands.hand(of: letter), style: letter.style(writing: .large))
             if !isEditing, letter.writing == .small { sheetsBefore = before }
         }
     }
@@ -354,6 +353,7 @@ struct LetterView: View {
 
     private func writeAgain() {
         letter.seed += 1
+        letter.take(letter.hand, from: hands)
         remember()
         write()
     }
@@ -445,7 +445,7 @@ struct LetterView: View {
     private static func markPace(_ drawing: PageDrawing) -> Double { max(1, drawing.markTime / 0.6) }
 
     private func makeDrawing(after old: Page? = nil) async -> PageDrawing {
-        await PageDrawing.make(letter.blocks, hand: await hands.hand(letter.hand), style: letter.style, marks: letter.marks,
+        await PageDrawing.make(letter.blocks, hand: await hands.hand(of: letter), style: letter.style, marks: letter.marks,
                                seed: letter.seed, attempts: letter.attempts, nib: letter.pen.nib, after: old)
     }
 
@@ -494,8 +494,8 @@ struct LetterView: View {
     // MARK: Writing
 
     private func choose(_ hand: HandChoice) {
-        guard hand != letter.hand else { return }
-        letter.hand = hand
+        guard hands.isNew(hand, for: letter) else { return }
+        letter.take(hand, from: hands)
         remember()
         if !isEditing { write() }
     }
@@ -512,12 +512,12 @@ struct LetterView: View {
     /// The checked page for what is typed and chosen now. Asking again costs nothing.
     @discardableResult
     private func prepare() -> Task<CheckedWriter.Result, Never> {
-        let key = Prepared.Key(blocks: letter.blocks, hand: letter.hand, style: letter.style, seed: letter.seed, revision: hands.revision)
+        let key = Prepared.Key(blocks: letter.blocks, hand: letter.hand, handVersion: letter.handVersion, style: letter.style, seed: letter.seed)
         if let prepared, prepared.key == key, !prepared.result.isCancelled { return prepared.result }
         prepared?.result.cancel()
         let writer = CheckedWriter(composer: Composer(style: letter.style), rounds: 4)
         let result = Task {
-            let checked = await writer.write(key.blocks, in: await hands.hand(key.hand), seed: UInt64(bitPattern: Int64(key.seed)))
+            let checked = await writer.write(key.blocks, in: await hands.hand(key.hand, version: key.handVersion), seed: UInt64(bitPattern: Int64(key.seed)))
             if prepared?.key == key { prepared?.isReady = true }
             return checked
         }

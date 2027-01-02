@@ -233,8 +233,8 @@ struct LetterPreview: View {
     @State private var drawing: PageDrawing?
 
     private struct Key: Hashable {
-        var text: String, parts: Data, hand: HandChoice, pen: PenKind, paper: String, size: PageSize, writing: WritingSize
-        var neatness: Double, seed: Int, attempts: [Int: Int], marks: Data, revision: Int
+        var text: String, parts: Data, hand: HandChoice, handVersion: String, pen: PenKind, paper: String, size: PageSize, writing: WritingSize
+        var neatness: Double, seed: Int, attempts: [Int: Int], marks: Data
     }
 
     var body: some View {
@@ -249,9 +249,9 @@ struct LetterPreview: View {
             }
         }
         .clipped()
-        .task(id: Key(text: letter.text, parts: letter.partData, hand: letter.hand, pen: letter.pen, paper: letter.paper.id, size: letter.size, writing: letter.writing, neatness: letter.neatness,
-                      seed: letter.seed, attempts: letter.attempts, marks: letter.markData, revision: letter.hand == .mine ? hands.revision : 0)) {
-            let hand = await hands.hand(letter.hand)
+        .task(id: Key(text: letter.text, parts: letter.partData, hand: letter.hand, handVersion: letter.handVersion, pen: letter.pen, paper: letter.paper.id, size: letter.size, writing: letter.writing, neatness: letter.neatness,
+                      seed: letter.seed, attempts: letter.attempts, marks: letter.markData)) {
+            let hand = await hands.hand(of: letter)
             let new = await PageDrawing.make(letter.blocks, hand: hand, style: letter.style, marks: letter.marks, seed: letter.seed,
                                              attempts: letter.attempts, nib: letter.pen.nib)
             if !Task.isCancelled { drawing = new }
@@ -263,6 +263,8 @@ struct LetterPreview: View {
 struct HandLine: View {
     let text: String
     let hand: HandChoice
+    /// The handwriting of a letter. Without it, the newest one.
+    var version: String?
     var pen = PenKind.fountain
     let ink: InkColor
     /// Instead of the ink's own colour, where there is no paper under it.
@@ -285,9 +287,9 @@ struct HandLine: View {
         .opacity(isPlain ? 0 : 1)
         .overlay { if isPlain { Text(text).font(.title.weight(.semibold)).foregroundStyle(color ?? ink.color).lineLimit(2).minimumScaleFactor(0.5) } }
         .accessibilityHidden(true)
-        .task(id: "\(text) \(hand.rawValue) \(hand == .mine ? hands.revision : 0)") {
+        .task(id: "\(text) \(hand.rawValue) \(version ?? hands.version(for: hand))") {
             let style = PageStyle(width: 4000, margin: 20, largestXHeight: 30, minimumHeight: 10, neatness: 0.8)
-            drawing = await PageDrawing.make([.text(text)], hand: await hands.hand(hand), style: style, seed: 1, attempts: [:], nib: pen.nib)
+            drawing = await PageDrawing.make([.text(text)], hand: await hands.hand(hand, version: version), style: style, seed: 1, attempts: [:], nib: pen.nib)
         }
     }
 

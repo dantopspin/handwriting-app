@@ -103,7 +103,7 @@ struct SendView: View {
     var body: some View {
         VStack(spacing: Brand.Space.inset) {
             bar
-            HandLine(text: Hand.penText(address), hand: letter.hand, pen: letter.pen, ink: letter.ink, color: .white, neverSkips: true)
+            HandLine(text: Hand.penText(address), hand: letter.hand, version: letter.handVersion, pen: letter.pen, ink: letter.ink, color: .white, neverSkips: true)
                 .frame(height: 52)
                 .padding(.horizontal, Brand.Space.group)
                 .accessibilityHidden(false)

@@ -28,6 +28,7 @@ struct PagesView: View {
     @State private var window = Room.window
 
     var body: some View {
+        @Bindable var hands = hands
         Group {
             if isFirst ?? (!hasBegun && letters.isEmpty) { FirstRun(hand: hand, finish: finish).transition(.opacity) } else { everything.transition(.opacity) }
         }
@@ -35,6 +36,9 @@ struct PagesView: View {
             guard isFirst == nil else { return }
             isFirst = !hasBegun && letters.isEmpty
             if !letters.isEmpty { hasBegun = true }
+        }
+        .alert("Your handwriting couldn’t be read", isPresented: $hands.wasUnreadable) {} message: {
+            Text("The old file is still kept on this device. Until you write your letters again, a built-in handwriting is used.")
         }
     }
 
@@ -73,7 +77,7 @@ struct PagesView: View {
                 case .allPages: AllPagesView(letters: letters)
                 case .deleted: RecentlyDeletedView()
                 case .newLetter:
-                    NewLetterView(hand: hand, begin: { path.append(NewPage(letter: Letter(occasion: .everyday, hand: hand(for: .everyday)), start: $0)) }) { path.append($0) }
+                    NewLetterView(hand: hand, begin: { path.append(NewPage(letter: letter(for: .everyday), start: $0)) }) { path.append($0) }
                 }
             }
             .sheet(isPresented: $isShowingSettings, onDismiss: {
@@ -93,7 +97,12 @@ struct PagesView: View {
     }
 
     private func start(_ occasion: Occasion, with text: String = "") {
-        path.append(Letter(occasion: occasion, hand: hand(for: occasion), text: text))
+        path.append(letter(for: occasion, text: text))
+    }
+
+    private func letter(for occasion: Occasion, text: String = "") -> Letter {
+        let hand = hand(for: occasion)
+        return Letter(occasion: occasion, hand: hand, handVersion: hands.version(for: hand), text: text)
     }
 
     private func hand(for occasion: Occasion) -> HandChoice { HandChoice(rawValue: defaultHand) ?? occasion.hand }

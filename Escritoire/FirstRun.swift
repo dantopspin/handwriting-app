@@ -16,6 +16,7 @@ struct FirstRun: View {
 
     let hand: (Occasion) -> HandChoice
     let finish: (Ending) -> Void
+    @Environment(HandStore.self) private var hands
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var step = Step.welcome
     @State private var person = ""
@@ -57,7 +58,8 @@ struct FirstRun: View {
                 VStack(alignment: .leading, spacing: Brand.Space.inset) {
                     Text("What is it for?").brandType(.title).foregroundStyle(Brand.Colors.onDesk).accessibilityAddTraits(.isHeader)
                     OccasionGrid(hand: hand) { occasion in
-                        letter = Letter(occasion: occasion, hand: hand(occasion), text: "Dear \(person),\n\n\(occasion.firstWords)")
+                        let hand = hand(occasion)
+                        letter = Letter(occasion: occasion, hand: hand, handVersion: hands.version(for: hand), text: "Dear \(person),\n\n\(occasion.firstWords)")
                         go(.letter)
                     }
                     Button("Use my own words") { finish(.ownWords(person)) }
@@ -301,7 +303,7 @@ private struct FirstPage: View {
     /// Words that are hard to read are written again before anybody sees them, if that is quick.
     private func check() async {
         let writer = CheckedWriter(composer: Composer(style: letter.style), rounds: 4)
-        let blocks = letter.blocks, seed = UInt64(bitPattern: Int64(letter.seed)), hand = await hands.hand(letter.hand)
+        let blocks = letter.blocks, seed = UInt64(bitPattern: Int64(letter.seed)), hand = await hands.hand(of: letter)
         var attempts: [Int: Int]?
         let job = Task { attempts = await writer.write(blocks, in: hand, seed: seed).attempts }
         for _ in 0..<40 where attempts == nil { try? await Task.sleep(for: .seconds(0.05)) }
@@ -309,7 +311,7 @@ private struct FirstPage: View {
     }
 
     private func draw() async -> PageDrawing {
-        await PageDrawing.make(letter.blocks, hand: await hands.hand(letter.hand), style: letter.style, seed: letter.seed, attempts: letter.attempts, nib: letter.pen.nib)
+        await PageDrawing.make(letter.blocks, hand: await hands.hand(of: letter), style: letter.style, seed: letter.seed, attempts: letter.attempts, nib: letter.pen.nib)
     }
 
     /// The name turns to ink while it is typed.
