@@ -249,3 +249,28 @@ private extension [PlacedStroke] {
     let back = parts.flatMap { part in part.page.strokes.map { $0.points[0].y + part.top } }
     #expect(zip(back, page.strokes).allSatisfy { abs($0 - $1.points[0].y) < 0.001 })
 }
+
+@Test func longPagesAreComparedPartByPart() {
+    let text = (0..<40).map { "line\($0) end" }.joined(separator: "\n")
+    let page = Composer().compose(text, in: hand(for: text))
+    let order = page.readingOrder(rows: CheckedWriter.rows)
+    #expect(order.map(\.part) == [0, 1, 2])
+    #expect(order.flatMap(\.words) == Array(page.words.indices))
+    var read = order.flatMap { part, words in words.map { CheckedWriter.Mark(text: page.words[$0], middle: .zero, part: part) } }
+    #expect(CheckedWriter.misread(on: page, in: read).isEmpty)
+    // A word of the second part that was read on the third one does not count.
+    read[30].part = 2
+    #expect(CheckedWriter.misread(on: page, in: read) == [30])
+}
+
+@Test func wordsWithoutInkAreMissingAndNotMisread() {
+    let page = Composer().compose("Hi Привет you", in: hand(for: "Hi you"))
+    #expect(page.missing.count == 6)
+    #expect(CheckedWriter.misread(on: page, in: [.init(text: "Hi", middle: .zero), .init(text: "you", middle: .zero)]).isEmpty)
+}
+
+@Test func veryLongPagesAreWrittenWithoutACheck() async {
+    let text = Array(repeating: "a", count: CheckedWriter.mostWords + 1).joined(separator: " ")
+    let result = await CheckedWriter().write(text, in: hand(for: "a"), seed: 1)
+    #expect(!result.wasChecked && result.misread.isEmpty && result.page.words.count == CheckedWriter.mostWords + 1)
+}

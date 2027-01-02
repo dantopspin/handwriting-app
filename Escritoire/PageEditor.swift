@@ -163,8 +163,8 @@ struct PageEditor: View {
         .onChange(of: cell) { if cell != nil { formula = nil } }
         .task(id: parts) {
             await CheckedWriter.warmUp()
-            // Waits for a pause in typing, then checks the page before it is asked for.
-            guard letter.hasText, blanks == 0, (try? await Task.sleep(for: .seconds(0.6))) != nil else { return }
+            // Waits for a pause in typing, then checks the page before it is asked for. A long one is only checked when it is done.
+            guard letter.hasText, blanks == 0, letter.blocks.words.count <= TextImport.mostWords, (try? await Task.sleep(for: .seconds(0.6))) != nil else { return }
             prepare()
         }
         .safeAreaInset(edge: .bottom) {

@@ -243,7 +243,7 @@ struct LetterView: View {
             } else {
                 switch note {
                 case .unchecked:
-                    Label("The spelling check couldn’t run.", systemImage: "questionmark.circle")
+                    Label(words.count > CheckedWriter.mostWords ? "Too long for the spelling check." : "The spelling check couldn’t run.", systemImage: "questionmark.circle")
                 case .hardToRead(let words):
                     Label("Hard to read: \(words.prefix(6).formatted(.list(type: .and))). Try a neater setting, or write it again.",
                           systemImage: "exclamationmark.circle")

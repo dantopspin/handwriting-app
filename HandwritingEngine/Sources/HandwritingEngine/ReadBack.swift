@@ -17,6 +17,8 @@ public struct CheckedWriter: Sendable {
 
     public var composer: Composer
     public var rounds: Int
+    /// Longer pages are written but not read back: that would take minutes.
+    public static let mostWords = 10_000
 
     public init(composer: Composer = Composer(), rounds: Int = 5) {
         self.composer = composer
@@ -36,10 +38,10 @@ public struct CheckedWriter: Sendable {
         var seen: Seen = []
         for round in 0..<max(1, rounds) {
             let page = composer.compose(blocks, in: hand, marks: marks, seed: seed, attempts: attempts)
-            guard let read = await Self.read(page, seen: &seen) else {
+            guard page.words.count <= Self.mostWords, let read = await Self.read(page, seen: &seen) else {
                 return best ?? Result(page: page, misread: [], attempts: attempts, wasChecked: false)
             }
-            let wrong = Self.misread(on: page, in: read.map(\.text))
+            let wrong = Self.misread(on: page, in: read)
             if wrong.count < best?.misread.count ?? .max { best = Result(page: page, misread: wrong, attempts: attempts, wasChecked: true) }
             if wrong.isEmpty || round == rounds - 1 || Task.isCancelled { break }
 
@@ -71,6 +73,8 @@ public struct CheckedWriter: Sendable {
     struct Mark: Sendable {
         var text: String
         var middle: CGPoint
+        /// Which part of the page it is on.
+        var part = 0
     }
 
     /// Text recognition blocks its thread, so it gets a queue of its own. On Swift's shared
@@ -85,16 +89,18 @@ public struct CheckedWriter: Sendable {
         return await read(page, seen: &seen)
     }
 
+    /// How many writing lines are read at once. Apple's reader shrinks very tall images until the words are too small to read.
+    static let rows = 14
+
     static func read(_ page: Page, seen: inout Seen) async -> [Mark]? {
-        // Apple's reader shrinks very tall images until the words are too small to read.
-        let parts = page.parts(rows: 14)
-        let known = seen
+        let parts = page.parts(rows: rows)
+        let known = seen, languages = languages(for: page.words)
         let found: [[Mark]?] = await withCheckedContinuation { continuation in
             queue.async {
                 let answers = Answers(count: parts.count)
                 DispatchQueue.concurrentPerform(iterations: parts.count) { index in
                     let ink = parts[index].page.strokes.map(\.points)
-                    answers[index] = known.first { $0.ink == ink }?.marks ?? recognize(parts[index].page)
+                    answers[index] = known.first { $0.ink == ink }?.marks ?? autoreleasepool { recognize(parts[index].page, languages: languages) }
                 }
                 continuation.resume(returning: answers.all)
             }
@@ -102,7 +108,7 @@ public struct CheckedWriter: Sendable {
         guard found.allSatisfy({ $0 != nil }) else { return nil }
         seen = zip(parts, found).map { ($0.page.strokes.map(\.points), $1!) }
         return zip(parts, found).flatMap { part, marks in
-            marks!.map { Mark(text: $0.text, middle: CGPoint(x: $0.middle.x, y: $0.middle.y + part.top)) }
+            marks!.map { Mark(text: $0.text, middle: CGPoint(x: $0.middle.x, y: $0.middle.y + part.top), part: part.number) }
         }
     }
 
@@ -128,12 +134,12 @@ public struct CheckedWriter: Sendable {
         return [recognizer.dominantLanguage.flatMap { known[$0] } ?? "en-US"]
     }
 
-    private static func recognize(_ page: Page) -> [Mark]? {
+    private static func recognize(_ page: Page, languages: [String]) -> [Mark]? {
         guard let image = page.readingImage(scale: 1.3) else { return nil }
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
-        request.recognitionLanguages = languages(for: page.words)
+        request.recognitionLanguages = languages
         guard (try? VNImageRequestHandler(cgImage: image).perform([request])) != nil else { return nil }
         return (request.results ?? [])
             .inReadingOrder(lineHeight: page.xHeight / page.size.height)
@@ -146,10 +152,12 @@ public struct CheckedWriter: Sendable {
             }
     }
 
-    static func misread(on page: Page, in read: [String]) -> [Int] {
-        let order = page.readingOrder
-        let unsure = partsOfSums(page.words)
-        return misread(order.map { page.words[$0] }, in: read).map { order[$0] }.filter { !unsure.contains($0) }.sorted()
+    /// Each part is compared only with its own words. Comparing all words of a long page with each other would fill the memory.
+    static func misread(on page: Page, in read: [Mark]) -> [Int] {
+        let unsure = partsOfSums(page.words), marks = Dictionary(grouping: read, by: \.part)
+        return page.readingOrder(rows: rows).flatMap { part, order in
+            misread(order.map { page.words[$0] }, in: (marks[part] ?? []).map(\.text)).map { order[$0] }
+        }.filter { !unsure.contains($0) }.sorted()
     }
 
     /// In "4x − 6 = 0" the reader often sees one word or none, whatever the writing looks like.
@@ -247,15 +255,18 @@ struct VersionSheet {
         var strokes: [PlacedStroke] = []
         var size = CGSize(width: 1000, height: 0)
         var xHeight = 30.0
-        let pages = (1...count).map { step in
-            compose(Dictionary(uniqueKeysWithValues: words.map { ($0, tried[$0, default: 0] + step) }))
+        // Only the ink of these words is kept: five whole copies of a long page would fill the memory.
+        let wanted = Set(words)
+        let versions = (1...count).map { step in
+            let page = compose(Dictionary(uniqueKeysWithValues: words.map { ($0, tried[$0, default: 0] + step) }))
+            return (ink: Dictionary(grouping: page.strokes.filter { wanted.contains($0.word) }, by: \.word), xHeight: page.xHeight, words: page.words)
         }
         var y = 0.0, row = 0
         for word in words {
             var x = 40.0
-            let height = pages[0].xHeight * 5
-            for (step, page) in pages.enumerated() {
-                let ink = page.strokes.filter { $0.word == word }
+            let height = versions[0].xHeight * 5
+            for (step, page) in versions.enumerated() {
+                let ink = page.ink[word] ?? []
                 guard let left = ink.joined(\.x).min(), let right = ink.joined(\.x).max(),
                       let top = ink.joined(\.y).min() else { continue }
                 xHeight = page.xHeight
@@ -276,7 +287,7 @@ struct VersionSheet {
             row += 1
         }
         size.height = max(y, 100)
-        page = Page(size: size, xHeight: xHeight, strokes: strokes, words: pages[0].words, baselines: [], lineSpacing: 0, missing: [])
+        page = Page(size: size, xHeight: xHeight, strokes: strokes, words: versions[0].words, baselines: [], lineSpacing: 0, missing: [])
     }
 }
 
@@ -296,23 +307,25 @@ private extension [VNRecognizedTextObservation] {
 }
 
 extension Page {
-    /// Words from left to right on each line. In a table, that is not the order of the text.
-    var readingOrder: [Int] {
-        guard !blocks.isEmpty else { return Array(words.indices) }
+    /// The words of each part, from left to right on each line. In a table, that is not the order of the text.
+    /// Words without any ink are left out: this hand has none of their letters, so there is nothing to read.
+    func readingOrder(rows: Int) -> [(part: Int, words: [Int])] {
         var places: [Int: (row: Int, x: Double)] = [:]
         for stroke in strokes where stroke.word != PlacedStroke.noWord {
             let x = stroke.points.map(\.x).min() ?? 0
             places[stroke.word] = (stroke.row, min(x, places[stroke.word]?.x ?? x))
         }
-        return places.sorted { ($0.value.row, $0.value.x) < ($1.value.row, $1.value.x) }.map(\.key)
+        return Dictionary(grouping: places) { $0.value.row / rows }.sorted { $0.key < $1.key }.map { part, places in
+            (part, places.sorted { ($0.value.row, $0.value.x) < ($1.value.row, $1.value.x) }.map(\.key))
+        }
     }
 
     /// The page cut between writing lines into shorter pages.
-    func parts(rows: Int) -> [(top: Double, page: Page)] {
+    func parts(rows: Int) -> [(number: Int, top: Double, page: Page)] {
         // Lines of tables and underlines are not read.
         let strokes = strokes.filter { $0.word != PlacedStroke.noWord }
-        guard let last = strokes.map(\.row).max(), last >= rows else { return [(0, self)] }
-        return Dictionary(grouping: strokes) { $0.row / rows }.sorted { $0.key < $1.key }.map { _, strokes in
+        guard let last = strokes.map(\.row).max(), last >= rows else { return [(0, 0, self)] }
+        return Dictionary(grouping: strokes) { $0.row / rows }.sorted { $0.key < $1.key }.map { number, strokes in
             let ys = strokes.joined(\.y), top = ys.min()! - xHeight, bottom = ys.max()! + xHeight
             var part = self
             part.size.height = bottom - top
@@ -321,7 +334,7 @@ extension Page {
                 stroke.points = stroke.points.map { InkPoint(x: $0.x, y: $0.y - top, t: $0.t) }
                 return stroke
             }
-            return (top, part)
+            return (number, top, part)
         }
     }
 }
