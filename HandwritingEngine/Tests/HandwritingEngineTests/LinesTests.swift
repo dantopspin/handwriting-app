@@ -130,3 +130,41 @@ private func easy() throws -> Hand {
     let longer = Composer(style: style).compose(text + "ab ba", in: hand)
     #expect(Array(longer.strokes.prefix(page.strokes.count)) == page.strokes)
 }
+
+@Test func aVeryLongWordGoesOnInTheNextLine() throws {
+    let hand = try easy()
+    let address = "https://www.a-very-long-address.example/" + String(repeating: "with/many/parts/", count: 12)
+    var style = PageStyle(largestXHeight: 26, smallestXHeight: 26)
+    for alignment in [LineStyle.Alignment.left, .middle, .right] {
+        let page = Composer(style: style).compose([.text("see \(address) now", styles: [LineStyle(alignment: alignment)])], in: hand, seed: 3)
+        let boxes = page.wordBoxes.filter { $0.word == 1 }
+        #expect(boxes.count > 2)
+        #expect(page.wordBoxes.allSatisfy { $0.frame.minX > 0 && $0.frame.maxX < page.size.width })
+        #expect(page.words == ["see", address, "now"] && page.lines[0].words == 0..<3)
+        // The cursor has a place after every letter, and they go from left to right on each line.
+        let stops = try #require(page.stops[1]), turns = try #require(page.turns[1])
+        #expect(stops.count == address.count + 1)
+        #expect(turns.map(\.row) == boxes.dropFirst().map(\.row))
+        let starts = [0] + turns.map(\.character) + [address.count]
+        for (from, to) in zip(starts, starts.dropFirst()) { #expect(Array(stops[(from + 1)...to]) == stops[(from + 1)...to].sorted()) }
+        #expect(CheckedWriter.misread(on: page, in: [.init(text: "see", middle: .zero), .init(text: "now", middle: .zero)]).isEmpty)
+    }
+    // In a list it begins beside its sign, and the rest stands under it.
+    let list = Composer(style: style).compose("1. \(address)", in: hand, seed: 3)
+    #expect(list.wordBoxes.prefix(2).map(\.row) == [0, 0])
+    #expect(list.wordBoxes.dropFirst(2).allSatisfy { $0.frame.minX > list.wordBoxes[0].frame.maxX - 10 })
+    // In a table it stays on the paper too.
+    style.sheetHeight = 1414
+    let long = String(repeating: address, count: 2)
+    let table = Composer(style: style).compose([.table(Table(rows: [[long, long], ["a", "b"]]))], in: hand, seed: 3)
+    #expect(table.strokes.allSatisfy { $0.points.allSatisfy { $0.x > 0 && $0.x < 1000 } })
+}
+
+@Test func longWordsInJoinedWritingStayWhole() throws {
+    // Without a place to cut, nothing may hang or get lost.
+    var style = PageStyle(largestXHeight: 60, smallestXHeight: 60)
+    style.isJoined = true
+    let word = String(repeating: "unbroken", count: 8)
+    let page = try Composer(style: style).compose(word, in: easy(), seed: 1)
+    #expect(page.stops[0]?.count == word.count + 1)
+}

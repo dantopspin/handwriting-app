@@ -94,18 +94,20 @@ extension Page {
         public var frame: CGRect
     }
 
-    /// Every written word, in the order of the text.
+    /// Every written word, in the order of the text. A word that goes on in the next line has a box on each.
     public var wordBoxes: [WordBox] {
-        var edges: [Int: (row: Int, left: Double, right: Double)] = [:]
+        struct Place: Hashable { var word: Int, row: Int }
+        var edges: [Place: (left: Double, right: Double)] = [:]
         for stroke in strokes where stroke.word != PlacedStroke.noWord {
+            let place = Place(word: stroke.word, row: stroke.row)
             for point in stroke.points {
-                let known = edges[stroke.word] ?? (stroke.row, point.x, point.x)
-                edges[stroke.word] = (known.row, min(known.left, point.x), max(known.right, point.x))
+                let known = edges[place] ?? (point.x, point.x)
+                edges[place] = (min(known.left, point.x), max(known.right, point.x))
             }
         }
-        return edges.sorted { $0.key < $1.key }.map { word, edge in
-            WordBox(word: word, row: edge.row, frame: CGRect(x: edge.left, y: baselines[edge.row] - 2.1 * xHeight * size(of: edge.row),
-                                                             width: edge.right - edge.left, height: 3 * xHeight * size(of: edge.row)))
+        return edges.sorted { ($0.key.word, $0.key.row) < ($1.key.word, $1.key.row) }.map { place, edge in
+            WordBox(word: place.word, row: place.row, frame: CGRect(x: edge.left, y: baselines[place.row] - 2.1 * xHeight * size(of: place.row),
+                                                                   width: edge.right - edge.left, height: 3 * xHeight * size(of: place.row)))
         }
     }
 }

@@ -36,6 +36,8 @@ public struct Page: Sendable, Equatable {
     public var lines: [Line] = []
     /// For each word, where it begins and where each of its characters ends, from the left edge of the page.
     public var stops: [Int: [Double]] = [:]
+    /// Words too long for one writing line, and where they go on.
+    public var turns: [Int: [Turn]] = [:]
 
     /// How large each writing line is, beside the letters of the page. Lines after the last one have the normal size.
     public var sizes: [Double] = []
@@ -56,6 +58,13 @@ public struct Page: Sendable, Equatable {
         public init(rows: Range<Int>, top: Double, height: Double, first: Double) {
             (self.rows, self.top, self.height, self.first) = (rows, top, height, first)
         }
+    }
+
+    /// From this character on, a long word stands on another writing line.
+    public struct Turn: Sendable, Equatable {
+        public var character: Int
+        public var row: Int
+        public var left: Double
     }
 
     public struct Line: Sendable, Equatable {
@@ -135,6 +144,31 @@ public struct Composer: Sendable {
         var longestStroke = 1.2
         /// Where each character ends.
         var stops: [Double] = []
+        /// The character that each stroke belongs to.
+        var owners: [Int] = []
+        /// Characters that hang on the one before them by the same stroke.
+        var tied: Set<Int> = []
+        /// The first character, when this is the rest of a word that was cut.
+        var start = 0
+
+        /// As many characters as there is room for, and what is left. Nil when nothing can be cut off.
+        func cut(to room: Double) -> (Word, Word)? {
+            let lefts = Dictionary(zip(owners, strokes.map { $0.map(\.x).min() ?? 0 }), uniquingKeysWith: min)
+            guard let place = stops.indices.dropFirst().last(where: { stops[$0 - 1] <= room && !tied.contains($0) && lefts[$0] != nil }), let left = lefts[place] else { return nil }
+            var head = self, rest = self
+            let isHead = owners.map { $0 < place }
+            head.strokes = zip(strokes, isHead).filter(\.1).map(\.0)
+            head.owners = owners.filter { $0 < place }
+            head.stops = Array(stops[..<place])
+            head.width = head.strokes.joined().map(\.x).max() ?? 0
+            rest.strokes = zip(strokes, isHead).filter { !$0.1 }.map { $0.0.map { InkPoint(x: $0.x - left, y: $0.y, t: $0.t) } }
+            rest.owners = owners.filter { $0 >= place }.map { $0 - place }
+            rest.stops = stops[place...].map { $0 - left }
+            rest.tied = Set(tied.filter { $0 > place }.map { $0 - place })
+            rest.width = width - left
+            rest.start = start + place
+            return (head, rest)
+        }
     }
 
     /// - Parameter attempts: how many times each word (by its position in the text) was rewritten.
@@ -222,7 +256,7 @@ public struct Composer: Sendable {
         let height = sheet.sheets.last.map { $0.top + $0.height } ?? max(style.minimumHeight, sheet.baseline + style.headroom - 1.5 * scale)
         return Page(size: CGSize(width: style.width, height: height), xHeight: scale,
                     strokes: sheet.strokes, words: names, baselines: sheet.baselines,
-                    lineSpacing: sheet.style.lineHeight * scale, missing: missing, highlights: sheet.highlights, blocks: sheet.blocks, lines: sheet.lines, stops: sheet.stops,
+                    lineSpacing: sheet.style.lineHeight * scale, missing: missing, highlights: sheet.highlights, blocks: sheet.blocks, lines: sheet.lines, stops: sheet.stops, turns: sheet.turns,
                     sizes: sheet.sizes, sheets: sheet.sheets)
     }
 
@@ -263,6 +297,7 @@ public struct Composer: Sendable {
         var placed: [PlacedWord] = []
         var lines: [Page.Line] = []
         var stops: [Int: [Double]] = [:]
+        var turns: [Int: [Page.Turn]] = [:]
         var clock = 0.0
         /// Where the next line will be written.
         var baseline: Double
@@ -324,7 +359,7 @@ public struct Composer: Sendable {
             let place = baseline
             add(rows: rows)
             if !takesRoom { baseline = place }
-            lines.append(Page.Line(rows: first..<baselines.count, words: word..<word + rows.reduce(0) { $0 + $1.words.count }, left: style.left + (rows.first?.x ?? 0) * scale))
+            lines.append(Page.Line(rows: first..<baselines.count, words: word..<(rows.last { !$0.words.isEmpty }?.words.last.map { $0.index + 1 } ?? word), left: style.left + (rows.first?.x ?? 0) * scale))
         }
 
         private mutating func add(rows: [Row]) {
@@ -370,7 +405,11 @@ public struct Composer: Sendable {
                 }
                 clock += 0.12
                 let left = word.strokes.joined().map(\.x).min() ?? 0
-                stops[word.index] = ([left] + word.stops).map { x + $0 * scale }
+                let ends = word.stops.map { x + $0 * scale }
+                if word.start > 0 {
+                    turns[word.index, default: []].append(Page.Turn(character: word.start, row: row, left: x + left * scale))
+                    stops[word.index, default: []] += ends
+                } else { stops[word.index] = [x + left * scale] + ends }
                 placed.append(PlacedWord(index: word.index, row: row, cell: cell, left: x + left * scale, right: x + word.width * scale,
                                          baseline: baseline + (x - style.left) * slope))
                 x += (word.width + word.gapAfter) * scale
@@ -462,8 +501,11 @@ public struct Composer: Sendable {
             guard let columns = table.first?.count, columns > 0 else { return }
             let pad = 0.75
             let natural = (0..<columns).map { column in max(1.2, table.map { width($0[column]) }.max() ?? 0) }
-            let narrowest = (0..<columns).map { column in max(1.2, table.flatMap { $0[column].map(\.width) }.max() ?? 0) }
-            let free = room / scale
+            let free = room / scale, smallest = 0.3
+            var narrowest = (0..<columns).map { column in max(1.2, table.flatMap { $0[column].map(\.width) }.max() ?? 0) }
+            let most = free / smallest - (2 * pad + 0.02) * Double(columns)
+            // Where even the smallest letters run off the paper, the longest words are cut.
+            if narrowest.reduce(0, +) > most { narrowest = narrowest.map { max(1.2, min($0, most / Double(columns))) } }
             let needed = narrowest.reduce(0, +)
             let wish = zip(natural, narrowest).map { $0 - $1 }, wishes = wish.reduce(0, +)
             func widths(_ size: Double) -> [Double] {
@@ -477,7 +519,7 @@ public struct Composer: Sendable {
             func lines(_ size: Double) -> Int { cellRows(size).reduce(0) { $0 + max(1, $1.map(\.count).max() ?? 1) } }
             // People write a little smaller in a table when that saves lines. Only a table too wide
             // for its longest words is written smaller than that.
-            let largest = min(1, max(0.3, free / (needed + (2 * pad + 0.02) * Double(columns))))
+            let largest = min(1, max(smallest, free / (needed + (2 * pad + 0.02) * Double(columns))))
             let size = [1, 0.92, 0.85, 0.78].filter { $0 < largest }.reduce(largest) { lines($1) < lines($0) ? $1 : $0 }
             let columnWidths = widths(size)
             var edges = [style.left / scale]
@@ -488,11 +530,11 @@ public struct Composer: Sendable {
             let cellRows = cellRows(size)
             let heights = cellRows.map { row in max(1, row.map(\.count).max() ?? 1) }
             // Very long tables are cut into parts that fit on a sheet.
-            let most = min(14, capacity)
+            let tallest = min(14, capacity)
             var from = 0
             while from < table.count {
                 var to = from, lines = 0
-                while to < table.count, to == from || lines + heights[to] <= most { lines += heights[to]; to += 1 }
+                while to < table.count, to == from || lines + heights[to] <= tallest { lines += heights[to]; to += 1 }
                 let isCut = !isFresh && baseline + Double(lines - 1) * line > lowest + 0.01
                 if isCut { startSheet() }
                 let start = baselines.count, top = baseline / scale - 2.3, step = style.lineHeight
@@ -553,7 +595,16 @@ public struct Composer: Sendable {
     private func wrap(_ line: [Word], to room: Double, hang: Double) -> [[Word]] {
         var rows: [[Word]] = [[]]
         for word in line {
-            if let last = rows.last, !last.isEmpty, width(last + [word]) > room - (rows.count > 1 ? hang : 0) { rows.append([]) }
+            // A word longer than a whole line begins right after the dot or number of its list.
+            let isBesideSign = hang > 0 && rows.count == 1 && rows[0].count == 1 && word.width > room - hang
+            if let last = rows.last, !last.isEmpty, !isBesideSign, width(last + [word]) > room - (rows.count > 1 ? hang : 0) { rows.append([]) }
+            var word = word
+            // Without a hyphen, which would be wrong in a web address.
+            while word.width > room - (rows.count > 1 || isBesideSign ? hang : 0), let (head, rest) = word.cut(to: room - (rows.count > 1 || isBesideSign ? hang : 0)) {
+                rows[rows.count - 1].append(head)
+                rows.append([])
+                word = rest
+            }
             rows[rows.count - 1].append(word)
         }
         return rows
@@ -581,6 +632,7 @@ public struct Composer: Sendable {
         var joins = 0
         var pen = 0.0, lastPen = 0.0, origin = 0.0
         var stops: [Double] = []
+        var owners: [Int] = [], markOwners: [Int] = [], tied: Set<Int> = []
 
         for character in text {
             let versions = hand.versions(of: character)
@@ -623,6 +675,7 @@ public struct Composer: Sendable {
                 }
                 origin += spacing.advance(of: character, glyph: version) * size + 0.02 * Double(min(attempt, 3))
                 strokes += glyph.strokes.map { $0.map { InkPoint(x: $0.x + pen, y: $0.y, t: $0.t) } }
+                owners += glyph.strokes.map { _ in stops.count }
                 (before, last, lastPen) = (edges, character, pen)
                 stops.append(pen + edges.maxX)
                 continue
@@ -634,6 +687,7 @@ public struct Composer: Sendable {
             else { pen = -edges.minX }
             guard isJoined else {
                 strokes += glyph.strokes.map { $0.map { InkPoint(x: $0.x + pen, y: $0.y, t: $0.t) } }
+                owners += glyph.strokes.map { _ in stops.count }
                 before = edges
                 last = character
                 stops.append(pen + edges.maxX)
@@ -651,14 +705,18 @@ public struct Composer: Sendable {
             }
             letter.body = letter.body.map { $0.map { InkPoint(x: $0.x + pen, y: $0.y, t: $0.t) } }
             marks += letter.marks.map { $0.map { InkPoint(x: $0.x + pen, y: $0.y, t: $0.t) } }
+            markOwners += letter.marks.map { _ in stops.count }
             if isTied, let line = strokes.popLast() {
                 let bridge = letter.join(from: line)
                 let start = (bridge.last?.t ?? line[line.count - 1].t) + 0.01 - letter.body[0][0].t
                 strokes.append(line + bridge + letter.body[0].map { InkPoint(x: $0.x, y: $0.y, t: $0.t + start) })
                 strokes += letter.body.dropFirst()
+                owners += letter.body.dropFirst().map { _ in stops.count }
+                tied.insert(stops.count)
                 joins += 1
             } else {
                 strokes += letter.body
+                owners += letter.body.map { _ in stops.count }
             }
             canContinue = letter.canLeave
             lastPen = pen
@@ -667,9 +725,10 @@ public struct Composer: Sendable {
             stops.append(pen + edges.maxX)
         }
         strokes += marks
+        owners += markOwners
         let width = strokes.joined().map(\.x).max() ?? 0
         return Word(index: index, strokes: strokes, width: width, gapAfter: 0.95 + random.next(in: -0.12...0.12) * looseness,
-                    longestStroke: 1.2 * Double(joins + 1) + 0.3 * Double(joins), stops: stops)
+                    longestStroke: 1.2 * Double(joins + 1) + 0.3 * Double(joins), stops: stops, owners: owners, tied: tied)
     }
 }
 

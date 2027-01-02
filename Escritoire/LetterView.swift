@@ -404,11 +404,13 @@ struct LetterView: View {
 
     /// VoiceOver goes through the words one by one.
     private func chooseNext(_ step: Int) {
+        // A long word may have two boxes.
         guard let boxes = drawing?.boxes, !boxes.isEmpty, !isChecking else { return }
+        let words = boxes.map(\.word).reduce(into: [Int]()) { if $0.last != $1 { $0.append($1) } }
         started = nil
-        let now = selection.flatMap { chosen in boxes.firstIndex { $0.word == chosen.lowerBound } }
-        let next = now.map { min(max($0 + step, 0), boxes.count - 1) } ?? 0
-        selection = boxes[next].word...boxes[next].word
+        let now = selection.flatMap { chosen in words.firstIndex(of: chosen.lowerBound) }
+        let next = now.map { min(max($0 + step, 0), words.count - 1) } ?? 0
+        selection = words[next]...words[next]
     }
 
     private var spokenPage: String {

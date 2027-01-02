@@ -73,12 +73,13 @@ nonisolated struct InkMap: Sendable, Equatable {
                     place.x = min(place.x + 0.6 * page.xHeight, page.size.width - 0.5 * page.xHeight)
                     continue
                 }
-                let stops = page.stops[word] ?? []
+                let stops = page.stops[word] ?? [], turns = page.turns[word] ?? []
                 if !isInWord {
                     isInWord = true
                     letter = 0
                     place = Place(x: stops.first ?? place.x, row: rows[word] ?? place.row)
                 }
+                if let turn = turns.first(where: { $0.character == letter }) { place = Place(x: turn.left, row: turn.row) }
                 places += Array(repeating: place, count: character.utf16.count)
                 letter += 1
                 // A dash or dots may become more than one sign, so the end of a word is always the end of its ink.

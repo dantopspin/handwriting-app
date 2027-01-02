@@ -154,7 +154,8 @@ public struct CheckedWriter: Sendable {
 
     /// Each part is compared only with its own words. Comparing all words of a long page with each other would fill the memory.
     static func misread(on page: Page, in read: [Mark]) -> [Int] {
-        let unsure = partsOfSums(page.words), marks = Dictionary(grouping: read, by: \.part)
+        // A word on two lines is read as two words, and nobody could say which of them is wrong.
+        let unsure = partsOfSums(page.words).union(page.turns.keys), marks = Dictionary(grouping: read, by: \.part)
         return page.readingOrder(rows: rows).flatMap { part, order in
             misread(order.map { page.words[$0] }, in: (marks[part] ?? []).map(\.text)).map { order[$0] }
         }.filter { !unsure.contains($0) }.sorted()
@@ -313,7 +314,10 @@ extension Page {
         var places: [Int: (row: Int, x: Double)] = [:]
         for stroke in strokes where stroke.word != PlacedStroke.noWord {
             let x = stroke.points.map(\.x).min() ?? 0
-            places[stroke.word] = (stroke.row, min(x, places[stroke.word]?.x ?? x))
+            if let known = places[stroke.word] {
+                // A long word counts where it begins.
+                if stroke.row == known.row { places[stroke.word] = (known.row, min(x, known.x)) }
+            } else { places[stroke.word] = (stroke.row, x) }
         }
         return Dictionary(grouping: places) { $0.value.row / rows }.sorted { $0.key < $1.key }.map { part, places in
             (part, places.sorted { ($0.value.row, $0.value.x) < ($1.value.row, $1.value.x) }.map(\.key))
