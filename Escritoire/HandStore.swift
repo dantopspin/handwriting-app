@@ -41,16 +41,15 @@ final class HandStore {
     }
 
     private func read() {
-        guard let data = try? Data(contentsOf: file) else { (isLocked, wasUnreadable) = (true, true); return }
-        if let saved = try? JSONDecoder().decode([String: [Glyph]].self, from: data) { return written.merge(saved) { _, new in new } }
-        // A damaged file is put aside and never written over.
-        do {
-            try FileManager.default.moveItem(at: file, to: file.deletingLastPathComponent().appending(path: "letters-damaged-\(Int(Date.now.timeIntervalSince1970)).json"))
-        } catch { isLocked = true }
-        let kept = (try? FileManager.default.contentsOfDirectory(at: versions, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        func day(_ url: URL) -> Date { (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
-        let last = kept.sorted { day($0) > day($1) }.lazy.compactMap { try? JSONDecoder().decode([String: [Glyph]].self, from: Data(contentsOf: $0)) }.first
-        if let last { written = last } else { wasUnreadable = true }
+        if let data = try? Data(contentsOf: file) {
+            if let saved = try? JSONDecoder().decode([String: [Glyph]].self, from: data) { return written.merge(saved) { _, new in new } }
+            // A damaged file is put aside and never written over.
+            let aside = file.deletingLastPathComponent().appending(path: "letters-damaged-\(Int(Date.now.timeIntervalSince1970)).json")
+            do { try FileManager.default.moveItem(at: file, to: aside) } catch { isLocked = true }
+        } else { isLocked = true }
+        // The last one that was kept is the same, unless the damage came in between.
+        if let last = try? String(contentsOf: versions.appending(path: "last"), encoding: .utf8),
+           let kept = try? JSONDecoder().decode([String: [Glyph]].self, from: Data(contentsOf: url(of: last))) { written = kept } else { wasUnreadable = true }
     }
 
     /// The same handwriting always gives the same file and the same name.
@@ -65,11 +64,12 @@ final class HandStore {
 
     /// Keeps the handwriting as it is now, for the letters written with it.
     private func keepVersion() throws {
-        guard isReady else { return }
+        guard isReady, !isLocked else { return }
         if !FileManager.default.fileExists(atPath: url(of: newest).path) {
             try FileManager.default.createDirectory(at: versions, withIntermediateDirectories: true)
             try Self.pack(written).data.write(to: url(of: newest), options: .atomic)
         }
+        try newest.write(to: versions.appending(path: "last"), atomically: true, encoding: .utf8)
         if first == nil {
             try newest.write(to: versions.appending(path: "first"), atomically: true, encoding: .utf8)
             first = newest

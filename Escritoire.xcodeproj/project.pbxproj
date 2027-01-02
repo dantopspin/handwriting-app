@@ -4,9 +4,9 @@
 	classes = {};
 	objectVersion = 77;
 	objects = {
-		E5C000000000000000000001 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2720;}; buildConfigurationList = E5C000000000000000000010; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = E5C000000000000000000002; minimizedProjectReferenceProxies = 1; packageReferences = (E5C000000000000000000020); preferredProjectObjectVersion = 77; productRefGroup = E5C000000000000000000003; projectDirPath = ""; projectRoot = ""; targets = (E5C000000000000000000005);};
-		E5C000000000000000000002 = {isa = PBXGroup; children = (E5C000000000000000000004, E5C000000000000000000003); sourceTree = "<group>";};
-		E5C000000000000000000003 = {isa = PBXGroup; children = (E5C000000000000000000006); name = Products; sourceTree = "<group>";};
+		E5C000000000000000000001 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2720;}; buildConfigurationList = E5C000000000000000000010; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = E5C000000000000000000002; minimizedProjectReferenceProxies = 1; packageReferences = (E5C000000000000000000020); preferredProjectObjectVersion = 77; productRefGroup = E5C000000000000000000003; projectDirPath = ""; projectRoot = ""; targets = (E5C000000000000000000005, E5C000000000000000000101, E5C000000000000000000121);};
+		E5C000000000000000000002 = {isa = PBXGroup; children = (E5C000000000000000000004, E5C000000000000000000102, E5C000000000000000000122, E5C000000000000000000003); sourceTree = "<group>";};
+		E5C000000000000000000003 = {isa = PBXGroup; children = (E5C000000000000000000006, E5C000000000000000000103, E5C000000000000000000123); name = Products; sourceTree = "<group>";};
 		E5C000000000000000000004 = {isa = PBXFileSystemSynchronizedRootGroup; path = Escritoire; sourceTree = "<group>";};
 		E5C000000000000000000005 = {isa = PBXNativeTarget; buildConfigurationList = E5C000000000000000000011; buildPhases = (E5C000000000000000000007, E5C000000000000000000008, E5C000000000000000000009); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (E5C000000000000000000004); name = Escritoire; packageProductDependencies = (E5C000000000000000000021); productName = Escritoire; productReference = E5C000000000000000000006; productType = "com.apple.product-type.application";};
 		E5C000000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Escritoire.app; sourceTree = BUILT_PRODUCTS_DIR;};
@@ -22,6 +22,30 @@
 		E5C000000000000000000020 = {isa = XCLocalSwiftPackageReference; relativePath = HandwritingEngine;};
 		E5C000000000000000000021 = {isa = XCSwiftPackageProductDependency; productName = HandwritingEngine;};
 		E5C000000000000000000022 = {isa = PBXBuildFile; productRef = E5C000000000000000000021;};
+		E5C000000000000000000101 = {isa = PBXNativeTarget; buildConfigurationList = E5C000000000000000000104; buildPhases = (E5C000000000000000000105, E5C000000000000000000106, E5C000000000000000000107); buildRules = (); dependencies = (E5C000000000000000000108); fileSystemSynchronizedGroups = (E5C000000000000000000102); name = AppTests; packageProductDependencies = (E5C000000000000000000112); productName = AppTests; productReference = E5C000000000000000000103; productType = "com.apple.product-type.bundle.unit-test";};
+		E5C000000000000000000102 = {isa = PBXFileSystemSynchronizedRootGroup; path = AppTests; sourceTree = "<group>";};
+		E5C000000000000000000103 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
+		E5C000000000000000000104 = {isa = XCConfigurationList; buildConfigurations = (E5C000000000000000000109, E5C000000000000000000110); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+		E5C000000000000000000105 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		E5C000000000000000000106 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (E5C000000000000000000113); runOnlyForDeploymentPostprocessing = 0;};
+		E5C000000000000000000107 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		E5C000000000000000000108 = {isa = PBXTargetDependency; target = E5C000000000000000000005; targetProxy = E5C000000000000000000111;};
+		E5C000000000000000000111 = {isa = PBXContainerItemProxy; containerPortal = E5C000000000000000000001; proxyType = 1; remoteGlobalIDString = E5C000000000000000000005; remoteInfo = Escritoire;};
+		E5C000000000000000000109 = {isa = XCBuildConfiguration; buildSettings = {BUNDLE_LOADER = "$(TEST_HOST)"; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Escritoire.app/Escritoire"; CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 4FUGKH9SC7; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = com.dantaskali.escritoire.AppTests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 6.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug;};
+		E5C000000000000000000110 = {isa = XCBuildConfiguration; buildSettings = {BUNDLE_LOADER = "$(TEST_HOST)"; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Escritoire.app/Escritoire"; CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 4FUGKH9SC7; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = com.dantaskali.escritoire.AppTests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 6.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release;};
+		E5C000000000000000000112 = {isa = XCSwiftPackageProductDependency; productName = HandwritingEngine;};
+		E5C000000000000000000113 = {isa = PBXBuildFile; productRef = E5C000000000000000000112;};
+		E5C000000000000000000121 = {isa = PBXNativeTarget; buildConfigurationList = E5C000000000000000000124; buildPhases = (E5C000000000000000000125, E5C000000000000000000126, E5C000000000000000000127); buildRules = (); dependencies = (E5C000000000000000000128); fileSystemSynchronizedGroups = (E5C000000000000000000122); name = ScreenTests; productName = ScreenTests; productReference = E5C000000000000000000123; productType = "com.apple.product-type.bundle.ui-testing";};
+		E5C000000000000000000122 = {isa = PBXFileSystemSynchronizedRootGroup; path = ScreenTests; sourceTree = "<group>";};
+		E5C000000000000000000123 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ScreenTests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
+		E5C000000000000000000124 = {isa = XCConfigurationList; buildConfigurations = (E5C000000000000000000129, E5C000000000000000000130); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+		E5C000000000000000000125 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		E5C000000000000000000126 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		E5C000000000000000000127 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		E5C000000000000000000128 = {isa = PBXTargetDependency; target = E5C000000000000000000005; targetProxy = E5C000000000000000000131;};
+		E5C000000000000000000131 = {isa = PBXContainerItemProxy; containerPortal = E5C000000000000000000001; proxyType = 1; remoteGlobalIDString = E5C000000000000000000005; remoteInfo = Escritoire;};
+		E5C000000000000000000129 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 4FUGKH9SC7; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = com.dantaskali.escritoire.ScreenTests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 6.0; TARGETED_DEVICE_FAMILY = "1,2"; TEST_TARGET_NAME = Escritoire; }; name = Debug;};
+		E5C000000000000000000130 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 4FUGKH9SC7; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = com.dantaskali.escritoire.ScreenTests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 6.0; TARGETED_DEVICE_FAMILY = "1,2"; TEST_TARGET_NAME = Escritoire; }; name = Release;};
 	};
 	rootObject = E5C000000000000000000001;
 }

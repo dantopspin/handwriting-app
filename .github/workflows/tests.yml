@@ -1,0 +1,36 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app
+
+jobs:
+  engine:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: swift test
+        working-directory: HandwritingEngine
+
+  app:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      # The screen tests are for a Mac with somebody beside it: they are slow, and a busy machine makes them fail.
+      - run: >
+          xcodebuild build-for-testing -project Escritoire.xcodeproj -scheme Escritoire
+          -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO ARCHS=arm64
+      - name: Run the app's tests on the first iPhone there is
+        run: |
+          id=$(xcrun simctl list devices available | grep -m1 'iPhone' | grep -oE '[0-9A-F-]{36}')
+          xcodebuild test-without-building -project Escritoire.xcodeproj -scheme Escritoire \
+            -destination "id=$id" -derivedDataPath build -only-testing:AppTests
