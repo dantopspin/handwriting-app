@@ -133,6 +133,22 @@ final class Letter {
         }
     }
 
+    /// All that the drawing of a page is made from. The color of the ink and the picture on the paper are not part of it.
+    struct Source: Equatable {
+        var text: String, partData: Data, markData: Data, hand: HandChoice, handVersion: String, pen: PenKind, style: PageStyle, seed: Int, attempts: [Int: Int]
+    }
+
+    var source: Source {
+        Source(text: text, partData: partData, markData: markData, hand: hand, handVersion: handVersion, pen: pen, style: style, seed: seed, attempts: attempts)
+    }
+
+    /// - Parameter old: the page that is on screen now, when only its marks change.
+    @MainActor func drawing(with hands: HandStore, after old: Page? = nil) async -> PageDrawing {
+        // Everything is read before the first wait, so that a change in between never gives half a page of each.
+        let (blocks, style, marks, seed, attempts, nib) = (blocks, style, marks, seed, attempts, pen.nib)
+        return await PageDrawing.make(blocks, hand: await hands.hand(of: self), style: style, marks: marks, seed: seed, attempts: attempts, nib: nib, after: old)
+    }
+
     var paper: Paper { Paper.named(paperID) ?? occasion.paper }
     var size: PageSize {
         get { PageSize(rawValue: sizeName) ?? .usual }

@@ -33,6 +33,8 @@ struct SendView: View {
     @State private var hasJustPaid = false
     /// Whether the files that are ready carry the mark of the free version.
     @State private var areMarked: Bool?
+    /// The drawing that the files were made from.
+    @State private var made: UUID?
     /// Whether the film that is ready has the sound of the pen.
     @State private var isFilmHeard: Bool?
 
@@ -156,7 +158,7 @@ struct SendView: View {
         }
         .sheet(item: $offer) { reason in ProPanel(reason: reason, name: name) { paid(for: reason) }.environment(pro) }
         .animation(reduceMotion ? nil : Brand.Motion.travel, value: isMakingRoom)
-        .task(id: Need(kind: kind, inkOnly: inkOnly, isMarked: !pro.isPro, isHeard: isHeard)) { await make() }
+        .task(id: Need(drawing: drawing.id, kind: kind, inkOnly: inkOnly, isMarked: !pro.isPro, isHeard: isHeard)) { await make() }
         .onChange(of: kind) {
             message = nil
             turnBack()
@@ -398,10 +400,11 @@ struct SendView: View {
 
     // MARK: Files
 
-    private struct Need: Equatable { var kind: Kind, inkOnly: Bool, isMarked: Bool, isHeard: Bool }
+    private struct Need: Equatable { var drawing: UUID, kind: Kind, inkOnly: Bool, isMarked: Bool, isHeard: Bool }
 
     private func make() async {
         let wantsFilm = kind == .film, isMarked = !pro.isPro
+        if made != drawing.id { (film, files, made) = (nil, nil, drawing.id) }
         if areMarked != isMarked { (film, files, areMarked) = (nil, nil, isMarked) }
         let isHeard = isHeard
         if isFilmHeard != isHeard { (film, isFilmHeard) = (nil, isHeard) }

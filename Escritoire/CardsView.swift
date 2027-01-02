@@ -342,8 +342,7 @@ private struct CardStack: View {
                 var images: [URL] = [], pdfs: [URL] = []
                 for card in cards {
                     let letter = card.letter
-                    let drawing = await PageDrawing.make(letter.blocks, hand: await hands.hand(of: letter), style: letter.style, marks: letter.marks,
-                                                         seed: letter.seed, attempts: letter.attempts, nib: letter.pen.nib)
+                    let drawing = await letter.drawing(with: hands)
                     try Task.checkCancellation()
                     let files = try await PageExport(drawing: drawing, ink: letter.ink, paper: letter.paper, inkOnly: false, isMarked: isMarked).write(named: PageExport.fileName(card.name))
                     images += files.images

@@ -4,7 +4,8 @@ import Synchronization
 
 /// A page's ink, prepared once. While the page is being written, only the stroke under the pen
 /// is built for each frame.
-nonisolated struct PageDrawing: Sendable {
+nonisolated struct PageDrawing: Sendable, Identifiable {
+    let id = UUID()
     let page: Page
     let nib: Nib
     let strokes: [Path]
@@ -232,11 +233,6 @@ struct LetterPreview: View {
     @Environment(HandStore.self) private var hands
     @State private var drawing: PageDrawing?
 
-    private struct Key: Hashable {
-        var text: String, parts: Data, hand: HandChoice, handVersion: String, pen: PenKind, paper: String, size: PageSize, writing: WritingSize
-        var neatness: Double, seed: Int, attempts: [Int: Int], marks: Data
-    }
-
     var body: some View {
         GeometryReader { area in
             if let drawing {
@@ -249,11 +245,8 @@ struct LetterPreview: View {
             }
         }
         .clipped()
-        .task(id: Key(text: letter.text, parts: letter.partData, hand: letter.hand, handVersion: letter.handVersion, pen: letter.pen, paper: letter.paper.id, size: letter.size, writing: letter.writing, neatness: letter.neatness,
-                      seed: letter.seed, attempts: letter.attempts, marks: letter.markData)) {
-            let hand = await hands.hand(of: letter)
-            let new = await PageDrawing.make(letter.blocks, hand: hand, style: letter.style, marks: letter.marks, seed: letter.seed,
-                                             attempts: letter.attempts, nib: letter.pen.nib)
+        .task(id: letter.source) {
+            let new = await letter.drawing(with: hands)
             if !Task.isCancelled { drawing = new }
         }
     }

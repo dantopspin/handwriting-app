@@ -41,6 +41,10 @@ struct LetterView: View {
     @State private var isStyling = false
     @State private var sight = PageSight()
     @State private var isSharing = false
+    /// "Send" was tapped while the page was still being drawn with the last change.
+    @State private var isWaitingToSend = false
+    /// What the drawing on screen was made from.
+    @State private var drawn: Letter.Source?
     /// The names are asked for once the share sheet has gone.
     @State private var wantsCards = false
     @State private var isMakingCards = false
@@ -123,15 +127,19 @@ struct LetterView: View {
                     Button("Send") {
                         selection = nil
                         closePanels()
-                        isSharing = true
+                        isWaitingToSend = true
                     }
                     .fontWeight(.semibold)
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
                     .accessibilityHint("As a film, a picture or on paper")
-                    .disabled(drawing == nil || isChecking && !isCheckingBehind)
+                    .disabled(drawing == nil || isWaitingToSend || isChecking && !isCheckingBehind)
                 }
             }
+        }
+        // Only what is on screen is sent.
+        .onChange(of: isWaitingToSend && drawn == letter.source) { _, isReady in
+            if isReady { (isWaitingToSend, isSharing) = (false, true) }
         }
         .fullScreenCover(isPresented: $isSharing, onDismiss: {
             if wantsCards { wantsCards = false; isMakingCards = true }
@@ -169,6 +177,7 @@ struct LetterView: View {
     private func finishTyping(written: PageDrawing?) {
         isEditing = false
         drawing = written
+        drawn = nil
         moveMarks()
         letter.lastWritten = .now
         if letter.modelContext == nil { context.insert(letter) }
@@ -430,10 +439,7 @@ struct LetterView: View {
         save()
         job?.cancel()
         job = Task {
-            let old = drawing?.page
-            let new = await makeDrawing(after: old)
-            guard !Task.isCancelled else { return }
-            drawing = new
+            guard let new = await draw(after: drawing?.page) else { return }
             guard !reduceMotion, new.markTime > 0 else { markingSince = nil; return }
             markingSince = .now
             try? await Task.sleep(for: .seconds(new.markTime / Self.markPace(new)))
@@ -444,9 +450,13 @@ struct LetterView: View {
     /// However much is marked, it takes at most 0.6 seconds.
     private static func markPace(_ drawing: PageDrawing) -> Double { max(1, drawing.markTime / 0.6) }
 
-    private func makeDrawing(after old: Page? = nil) async -> PageDrawing {
-        await PageDrawing.make(letter.blocks, hand: await hands.hand(of: letter), style: letter.style, marks: letter.marks,
-                               seed: letter.seed, attempts: letter.attempts, nib: letter.pen.nib, after: old)
+    /// Puts the page on screen as the letter is now. Returns nil if it was told to stop.
+    @discardableResult
+    private func draw(after old: Page? = nil) async -> PageDrawing? {
+        let source = letter.source, new = await letter.drawing(with: hands, after: old)
+        guard !Task.isCancelled else { return nil }
+        (drawing, drawn) = (new, source)
+        return new
     }
 
     // MARK: Undo
@@ -546,9 +556,7 @@ struct LetterView: View {
             } else {
                 // Checking a long page takes a while. The pen does not wait for it, and unclear words are written again at the end.
                 setAttempts([:])
-                let new = await makeDrawing()
-                guard !Task.isCancelled else { return }
-                drawing = new
+                guard await draw() != nil else { return }
                 isCheckingBehind = true
                 await play()
                 guard !Task.isCancelled else { return }
@@ -574,10 +582,7 @@ struct LetterView: View {
         started = nil
         isChecking = false
         job = Task {
-            let new = await makeDrawing()
-            guard !Task.isCancelled else { return }
-            drawing = new
-            guard thenCheck else { return }
+            guard await draw() != nil, thenCheck else { return }
             note = nil
             try? await Task.sleep(for: .seconds(0.5))
             if !Task.isCancelled { await check() }
@@ -589,10 +594,8 @@ struct LetterView: View {
         guard !Task.isCancelled else { return }
         setAttempts(result.attempts)
         // The marks go on afterwards: they never move the writing.
-        let new = await makeDrawing()
-        guard !Task.isCancelled else { return }
+        guard await draw() != nil else { return }
         save()
-        drawing = new
         if !result.page.missing.isEmpty {
             note = .leftOut(result.page.missing)
         } else if !result.wasChecked {

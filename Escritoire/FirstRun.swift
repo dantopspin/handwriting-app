@@ -310,9 +310,7 @@ private struct FirstPage: View {
         if let attempts { letter.attempts = attempts } else { job.cancel() }
     }
 
-    private func draw() async -> PageDrawing {
-        await PageDrawing.make(letter.blocks, hand: await hands.hand(of: letter), style: letter.style, seed: letter.seed, attempts: letter.attempts, nib: letter.pen.nib)
-    }
+    private func draw() async -> PageDrawing { await letter.drawing(with: hands) }
 
     /// The name turns to ink while it is typed.
     private func sign() async {
