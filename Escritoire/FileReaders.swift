@@ -411,7 +411,8 @@ nonisolated enum SheetFile {
             case "row": row = []; column = 0; isHidden = ["1", "true"].contains(attributes["hidden"])
             case "c":
                 // "C7" is the third column. Empty cells are left out of the file.
-                let letters = attributes["r"]?.prefix { $0.isLetter }.utf8.reduce(0) { $0 * 26 + Int($1 & 0x1F) } ?? 0
+                // No sheet has a column with more than three letters.
+                let letters = attributes["r"]?.prefix { $0.isLetter }.prefix(4).utf8.reduce(0) { $0 * 26 + Int($1 & 0x1F) } ?? 0
                 if letters > 0 { column = letters - 1 }
                 kind = attributes["t"] ?? "n"; value = ""
                 style = attributes["s"].flatMap { Int($0) }.flatMap { styles.indices.contains($0) ? styles[$0] : nil } ?? .general
@@ -489,7 +490,7 @@ nonisolated enum OpenFile {
             guard isBody else { return }
             if Self.left.contains(name) { skipped += 1 }
             guard skipped == 0 else { return }
-            func times(_ key: String) -> Int { attributes[key].flatMap { Int($0) } ?? 1 }
+            func times(_ key: String) -> Int { max(1, attributes[key].flatMap { Int($0) } ?? 1) }
             switch name {
             case "office:spreadsheet": isSheet = true
             case "text:p", "text:h": depth += 1; if depth == 1 { paragraph = "" }
@@ -718,17 +719,18 @@ nonisolated struct OldDisk {
         func place(_ index: Int) -> Int { (index + 1) * sector }
         func chain(_ start: Int, _ next: [Int]) -> [Int] {
             var all: [Int] = [], index = start
-            while next.indices.contains(index), all.count < next.count { all.append(index); index = next[index] }
+            // A damaged file can go round in circles, but no file is longer than the disk.
+            while next.indices.contains(index), all.count < min(next.count, most) { all.append(index); index = next[index] }
             return all
         }
         // Where the lists of sectors are: the first 109 in the header, the others in sectors of their own.
         var lists = (0..<109).compactMap { bytes.number(76 + $0 * 4, 4) }.filter { $0 < most }, more = moreAt, seen = 0
-        while more < most, seen < most {
+        while more < most, seen < most, lists.count < most {
             lists += (0..<(sector / 4 - 1)).compactMap { bytes.number(place(more) + $0 * 4, 4) }.filter { $0 < most }
             more = bytes.number(place(more) + sector - 4, 4) ?? most
             seen += 1
         }
-        let next = lists.flatMap { list in (0..<sector / 4).map { bytes.number(place(list) + $0 * 4, 4) ?? 0xFFFF_FFFF } }
+        let next = lists.prefix(most).flatMap { list in (0..<sector / 4).map { bytes.number(place(list) + $0 * 4, 4) ?? 0xFFFF_FFFF } }
         func join(_ sectors: [Int]) -> Data {
             sectors.reduce(into: Data()) { all, index in let from = place(index); if from < bytes.count { all.append(bytes[from..<min(from + sector, bytes.count)]) } }
         }

@@ -161,11 +161,12 @@ nonisolated enum TextImport {
     static func paragraphs(_ lines: [Line]) -> String {
         guard var last = lines.first else { return "" }
         let steps = zip(lines, lines.dropFirst()).map { $1.box.midY - $0.box.midY }.filter { $0 > 0 }.sorted()
-        let step = steps.isEmpty ? 0 : steps[steps.count / 3]
+        // Words that all stand at the same height have no step, and a damaged file has boxes without a size.
+        let step = steps.isEmpty ? max(1, last.box.height * 1.2) : steps[steps.count / 3]
         /// Where the lines of the same column end.
         func right(of line: Line) -> Double {
             let column = lines.filter { abs($0.box.minX - line.box.minX) < step * 2.5 }.map(\.box.maxX).sorted()
-            return column[column.count * 4 / 5]
+            return column.isEmpty ? line.box.maxX : column[column.count * 4 / 5]
         }
         func isItem(_ line: Line) -> Bool {
             line.text.contains(/^([•◦▪●‣∙\u{F0B7}\-–*]|\(?\d{1,3}[.)]|\(?[a-zA-Z][.)])\s/)
