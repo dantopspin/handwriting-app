@@ -3,8 +3,8 @@ import HandwritingEngine
 import SwiftUI
 
 nonisolated extension Page {
-    /// How much faster than a real hand the pen writes. Short notes are written at a natural speed; long pages never take more than 30 seconds.
-    var pace: Double { max(2.2, duration / 30) }
+    /// How much faster than a real hand the pen writes. Short notes are written at about five letters a second, twice as fast as people write; long pages never take more than 15 seconds.
+    var pace: Double { max(7.2, duration / 15) }
 }
 
 /// A film of the pen writing the page.

@@ -34,11 +34,11 @@ nonisolated enum PenSound {
     /// Where the recorded pen comes down after a moment in the air.
     static func touches(in samples: [Float]) -> [Int] {
         let step = rate / 100
-        var starts: [Int] = [], silent = 6
+        var starts: [Int] = [], silent = 4
         for from in stride(from: 0, to: samples.count - step, by: step) {
             let power = samples[from..<(from + step)].reduce(0) { $0 + $1 * $1 } / Float(step)
             if power < 0.016 * 0.016 { silent += 1 } else {
-                if silent >= 6 { starts.append(max(0, from - step)) }
+                if silent >= 4 { starts.append(max(0, from - step)) }
                 silent = 0
             }
         }
@@ -57,30 +57,60 @@ nonisolated enum PenSound {
         return best.count > 6 * step ? samples[(best.lowerBound + 2 * step)..<(best.upperBound - 2 * step)] : []
     }
 
-    /// When the pen is heard, in seconds of the film: along a line or a word, and not on the way to the next one.
-    static func stretches(of page: Page) -> [Range<Double>] {
-        let pace = page.pace, breath = 0.13
-        var all: [Range<Double>] = [], row: Int?
-        for stroke in page.strokes {
-            // Uneven, or the many lines of a long letter would sound like a machine.
-            let shortest = [0.5, 1.1, 0.7, 1.4, 0.6, 0.9, 1.2][all.count % 7]
-            let start = stroke.start / pace, end = max(start + 0.02, stroke.end / pace)
-            if let last = all.last, last.upperBound - last.lowerBound < shortest || (row == stroke.row && start - last.upperBound < breath) {
-                all[all.count - 1] = last.lowerBound..<max(last.upperBound, end)
-            } else {
-                // A new line follows at once in a quick film. The pen still has to get there.
-                if let last = all.last, start - last.upperBound < breath { all[all.count - 1] = last.lowerBound..<max(last.lowerBound + 0.1, start - breath) }
-                all.append(start..<end)
+    /// The strokes of the recording, each from where the pen comes down to where it is no longer heard.
+    static func recorded(in samples: [Float]) -> [Range<Int>] {
+        let starts = touches(in: samples), step = rate / 100
+        return zip(starts, starts.dropFirst() + [samples.count]).compactMap { start, next in
+            var end = start
+            for from in stride(from: start, to: next - step, by: step) {
+                let power = samples[from..<(from + step)].reduce(0) { $0 + $1 * $1 } / Float(step)
+                if power >= 0.016 * 0.016 { end = from + 2 * step }
             }
-            row = stroke.row
+            return end - start > 5 * step ? start..<min(end, next) : nil
+        }
+    }
+
+    /// One stroke of the recording, where it is heard in the film and how fast it is played.
+    struct Piece {
+        var time: Range<Double>, recorded: Range<Int>, speed: Double
+    }
+
+    /// Every stroke that is heard begins with one that is seen. In a quick film it lasts for a few of them.
+    static func pieces(of page: Page, recorded: [Range<Int>]) -> [Piece] {
+        guard let longest = recorded.max(by: { $0.count < $1.count }) else { return [] }
+        // A little calmer than it was recorded.
+        let pace = page.pace, calm = 0.92, breath = 0.13, strokes = page.strokes
+        var all: [Piece] = [], next = 0, index = 0
+        while index < strokes.count {
+            let first = strokes[index], start = first.start / pace, seen = (first.end - first.start) / pace
+            // One that is over long before the stroke on the page is left out.
+            var heard = longest
+            for turn in 0..<recorded.count where Double(recorded[(next + turn) % recorded.count].count) / Double(rate) >= 0.7 * seen {
+                heard = recorded[(next + turn) % recorded.count]
+                next += turn + 1
+                break
+            }
+            let length = Double(heard.count) / Double(rate), wanted = length / calm
+            var end = first.end / pace
+            index += 1
+            while index < strokes.count, strokes[index].row == first.row {
+                let later = strokes[index].end / pace
+                guard abs(later - start - wanted) < abs(end - start - wanted) else { break }
+                end = later
+                index += 1
+            }
+            // A new line follows at once in a quick film. The pen still has to get there.
+            if index < strokes.count, strokes[index].row != first.row { end = min(end, max(start + 0.1, strokes[index].start / pace - breath)) }
+            let speed = min(1.05, max(0.8, length / max(0.02, end - start)))
+            all.append(Piece(time: start..<min(max(start + 0.02, end), start + length / speed), recorded: heard, speed: speed))
         }
         return all
     }
 
     static func samples(of page: Page, nib: Nib) -> [Float] {
-        let recording = recording(for: nib), pen = load(recording.name, speed: recording.speed), starts = touches(in: pen)
-        let stretches = stretches(of: page)
-        guard let end = stretches.last?.upperBound, let first = starts.first else { return [] }
+        let recording = recording(for: nib), pen = load(recording.name, speed: recording.speed)
+        let pieces = pieces(of: page, recorded: recorded(in: pen))
+        guard let end = pieces.last?.time.upperBound else { return [] }
         // The room stays in the pauses. Without it every pause would be a hole.
         let room = Array(room(in: pen)), count = Int((end + 0.25) * Double(rate)), fade = rate * 3 / 100
         var samples = (0..<count).map { index -> Float in
@@ -88,16 +118,14 @@ nonisolated enum PenSound {
             let turn = index % (2 * room.count - 2)
             return room[turn < room.count ? turn : 2 * room.count - 2 - turn] * recording.gain * min(1, Float(count - index) / Float(rate / 5))
         }
-        var place = first
-        for stretch in stretches {
-            let from = Int(stretch.lowerBound * Double(rate)), length = min(Int(stretch.upperBound * Double(rate)), count) - from
-            // Goes on with the next strokes of the recording, and begins again after the last ones.
-            place = starts.first { $0 >= place } ?? first
+        for piece in pieces {
+            let from = Int(piece.time.lowerBound * Double(rate)), length = min(Int(piece.time.upperBound * Double(rate)), count) - from
             for index in 0..<max(0, length) {
-                if place >= pen.count { place = first }
+                let place = Double(piece.recorded.lowerBound) + Double(index) * piece.speed, before = Int(place), part = Float(place - Double(before))
+                guard before + 1 < pen.count else { break }
+                let sound = pen[before] * (1 - part) + pen[before + 1] * part
                 let share = min(1, Float(length - index) / Float(fade)) * min(1, Float(index) / 200)
-                samples[from + index] += (pen[place] * recording.gain - samples[from + index]) * share
-                place += 1
+                samples[from + index] += (sound * recording.gain - samples[from + index]) * share
             }
         }
         return samples
@@ -160,13 +188,14 @@ private struct PenIsHeard: ViewModifier {
         // Quiet when the phone is on silent, and music goes on playing.
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
         guard let new = try? AVAudioPlayer(data: file), new.prepareToPlay() else { return }
-        let late = Date.now.timeIntervalSince(since)
+        // Headphones play a little later than they are told to.
+        let lead = 0.05, late = Date.now.timeIntervalSince(since) + lead + AVAudioSession.sharedInstance().outputLatency
         if late >= 0 {
             guard late < new.duration else { return }
             new.currentTime = late
-            new.play()
+            new.play(atTime: new.deviceCurrentTime + lead)
         } else {
-            new.play(atTime: new.deviceCurrentTime - late)
+            new.play(atTime: new.deviceCurrentTime + lead - late)
         }
         player = new
     }
