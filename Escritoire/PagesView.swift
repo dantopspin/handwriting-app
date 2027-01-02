@@ -18,6 +18,7 @@ struct PagesView: View {
     /// Nil until the first look at the letters. Somebody who has some never sees the welcome by surprise.
     @State private var isFirst: Bool?
     @State private var wantsWelcome = false
+    @State private var opening = Opening.isDone ? Opening.Stage.done : .growing
     @State private var isWritingHand = false
     @State private var path = NavigationPath()
     @State private var isSearching = false
@@ -29,9 +30,17 @@ struct PagesView: View {
 
     var body: some View {
         @Bindable var hands = hands
-        Group {
-            if isFirst ?? (!hasBegun && letters.isEmpty) { FirstRun(hand: hand, finish: finish).transition(.opacity) } else { everything.transition(.opacity) }
+        ZStack {
+            // Always there, so that the opening has something to lie on.
+            Brand.Colors.ground.ignoresSafeArea()
+            if isFirst ?? (!hasBegun && letters.isEmpty) {
+                // Its film starts when it can be seen.
+                if opening == .done { FirstRun(hand: hand, finish: finish).transition(.opacity) }
+            } else if opening != .growing {
+                everything.transition(.opacity)
+            }
         }
+        .overlay { if opening != .done { Opening(stage: $opening).transition(.opacity) } }
         .onAppear {
             guard isFirst == nil else { return }
             isFirst = !hasBegun && letters.isEmpty
